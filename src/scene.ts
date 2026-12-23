@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { LAND_EDGE_Z, mapToWorld } from './camera/math.ts';
+import { arrange } from './map/arrange.ts';
+import { displayPoint } from './map/layout.ts';
 import { MAIN_ROAD_NAME, type House, type HouseType, type Landmark, type MapData } from './map/types.ts';
 
 type XY = [number, number];
-const world = ([u, v]: XY) => mapToWorld(u, v);
+const world = (p: XY) => mapToWorld(...displayPoint(p));
 
 const mat = (color: string) => new THREE.MeshLambertMaterial({ color });
 
@@ -164,7 +166,8 @@ function landmark(l: Landmark) {
   return group;
 }
 
-export function buildScene(map: MapData) {
+export function buildScene(source: MapData) {
+  const map = arrange(source);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#8fd3f7');
   const sun = new THREE.DirectionalLight('#fff4dc', 2.2);

@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import data from '../../public/data/map.json';
+import { arrange, fromSegment, roadRoom } from './arrange.ts';
+import { displayPoint, ROAD_V } from './layout.ts';
+import type { MapData } from './types.ts';
+
+const out = arrange(data as unknown as MapData);
+
+describe('arrange', () => {
+  it('keeps every house of the marked area off the roads', () => {
+    const bad: string[] = [];
+    for (const h of out.houses.filter((h) => h.u > 720 && h.v < ROAD_V)) {
+      for (const r of out.roads) {
+        const points = r.points.map(displayPoint);
+        for (let i = 1; i < points.length; i++) {
+          const { d, nx, ny } = fromSegment(displayPoint([h.u, h.v]), points[i - 1], points[i]);
+          if (d < roadRoom(h, r.width, nx, ny) - 3) bad.push(`${h.id} ${r.name} ${Math.round(roadRoom(h, r.width, nx, ny) - d)}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('joins soi 4/2 to the main road and keeps every id', () => {
+    expect(out.roads.find((r) => r.name === 'ซอยเทศบาล 4/2')!.points.at(-1)![1]).toBeGreaterThan(ROAD_V);
+    expect(out.houses.map((h) => h.id)).toEqual(data.houses.map((h) => h.id));
+  });
+});
+
+describe('the top of the block between soi 7 and soi 8', () => {
+  it('is closed by the river-side road', () => {
+    const road = out.roads.find((r) => r.points.length > 10 && r.name === '')!;
+    const soi8 = out.roads.find((r) => r.name === 'ซอยเทศบาล 8')!;
+    expect(road.points.at(-1)).toEqual(soi8.points[0]);
+  });
+});

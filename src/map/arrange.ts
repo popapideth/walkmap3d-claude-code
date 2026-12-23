@@ -1,0 +1,155 @@
+/**
+ * The drawn layout above the main road: blocks between sois are widened, then houses are moved off
+ * the roads and apart from each other. map.json itself is not changed.
+ */
+import { displayPoint, NORTH_STRETCH, ROAD_V, spreadEast } from './layout.ts';
+import { MAIN_ROAD_NAME, type House, type MapData, type Road } from './types.ts';
+
+type XY = [number, number];
+/** Only the part of the village the user marked: from just west of soi 4 eastwards. */
+const FROM_U = 700;
+const SOI41 = 'ซอยเทศบาล 4/1';
+const SOI42 = 'ซอยเทศบาล 4/2';
+
+/** y on a polyline of [x, y] sorted by x, carried on straight past both ends. */
+function along(line: XY[], x: number) {
+  const found = line.findIndex(([end]) => end >= x);
+  const i = found === -1 ? line.length - 1 : Math.max(1, found);
+  const [[x0, y0], [x1, y1]] = [line[i - 1], line[i]];
+  return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+}
+
+/** How far east each soi moves, in map pixels. Soi 4 and soi 6 stay. */
+const SHIFT = { soi41: 16, soi42: 69, soi5: 30, soi7Top: 50 };
+/** Soi 7 leans: its junction with the main road stays in line with the road below. */
+const soi7Shift = (v: number) => SHIFT.soi7Top * Math.min(1, Math.max(0, (604 - v) / 450));
+
+function widen(roads: Road[]) {
+  const axis = (name: string) => {
+    const line = roads.find((r) => r.name === name)!.points.map(([u, v]): XY => [v, u]);
+    return (v: number) => along(line, Math.min(line[line.length - 1][0], Math.max(line[0][0], v)));
+  };
+  const axes: [(v: number) => number, (v: number) => number][] = [
+    [axis('ซอยเทศบาล 4'), () => 0],
+    [axis(SOI41), () => SHIFT.soi41],
+    [axis(SOI42), () => SHIFT.soi42],
+    [axis('ซอยเทศบาล 5'), () => SHIFT.soi5],
+    [axis('ซอยเทศบาล 6'), () => 0],
+    [axis('ซอยเทศบาล 7'), soi7Shift],
+  ];
+  return ([u, v]: XY): XY => {
+    if (v >= ROAD_V) return [u, v];
+    const knots = axes.map(([at, shift]): XY => [at(v), at(v) + shift(v)]);
+    if (u <= knots[0][0]) return [u, v];
+    const last = knots[knots.length - 1];
+    return [u >= last[0] ? u + soi7Shift(v) : along(knots, u), v];
+  };
+}
+
+/** Single houses the user asked to move, in map pixels to the east: 80/1, bottom left of its block. */
+const NUDGE: Record<string, number> = { h148: 10 };
+
+/** The front row of the block between soi 4/1 and soi 4/2: 71/5 ... 62. */
+const FRONT_ROW = ['h166', 'h167', 'h168', 'h169', 'h170', 'h171', 'h172', 'h173', 'h174', 'h175'];
+const ROW_INSET = 14;
+
+/** Draws a row in from both of its ends by `by`, keeping its middle and its spacing in proportion. */
+function inset(row: House[], by: number) {
+  const us = row.map((h) => h.u);
+  const [left, right] = [Math.min(...us), Math.max(...us)];
+  const mid = (left + right) / 2;
+  for (const h of row) h.u = mid + (h.u - mid) * (1 - (2 * by) / (right - left));
+}
+
+export const halfWidth = (h: House) => (h.type === 'rowhouse' ? 7 : 12.5);
+export const HALF_DEPTH = 10.5;
+
+/** Distance from a point to a segment, and the unit direction from the segment to the point. */
+export function fromSegment([x, y]: XY, [ax, ay]: XY, [bx, by]: XY) {
+  const [dx, dy] = [bx - ax, by - ay];
+  const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+  const [ox, oy] = [x - ax - t * dx, y - ay - t * dy];
+  const d = Math.hypot(ox, oy);
+  return { d, nx: d ? ox / d : 1, ny: d ? oy / d : 0 };
+}
+
+/** How far a house centre must be from the middle of a road, seen from direction (nx, ny). */
+export const roadRoom = (h: House, width: number, nx: number, ny: number) =>
+  width / 2 + halfWidth(h) * Math.abs(nx) + HALF_DEPTH * Math.abs(ny) + 1;
+
+/** Works on drawn (stretched) positions; `roads` and `bank` are already drawn positions. */
+function settle(houses: House[], roads: Road[], bank: XY[]) {
+  const moving = houses.filter((h) => h.u > FROM_U && h.v < ROAD_V);
+  const offRoads = () => {
+    for (const h of moving) {
+      for (const r of roads) {
+        for (let i = 1; i < r.points.length; i++) {
+          const { d, nx, ny } = fromSegment([h.u, h.v], r.points[i - 1], r.points[i]);
+          const push = roadRoom(h, r.width, nx, ny) - d;
+          if (push > 0) [h.u, h.v] = [h.u + nx * push, h.v + ny * push];
+        }
+      }
+      h.v = Math.max(h.v, along(bank, h.u) + HALF_DEPTH + 2);
+    }
+  };
+  for (let pass = 0; pass < 300; pass++) {
+    offRoads();
+    for (const a of moving) {
+      for (const b of houses) {
+        if (a === b) continue;
+        const x = halfWidth(a) + halfWidth(b) + 1 - Math.abs(a.u - b.u);
+        const y = 2 * HALF_DEPTH - Math.abs(a.v - b.v);
+        if (x <= 0 || y <= 0) continue;
+        const share = moving.includes(b) ? 0.25 : 0.5;
+        if (x < y) {
+          const s = (a.u < b.u ? -1 : 1) * x * share;
+          a.u += s;
+          if (moving.includes(b)) b.u -= s;
+        } else {
+          const s = (a.v < b.v ? -1 : 1) * y * share;
+          a.v += s;
+          if (moving.includes(b)) b.v -= s;
+        }
+      }
+    }
+  }
+  offRoads();
+}
+
+export function arrange(source: MapData): MapData {
+  const map = spreadEast(source);
+  const move = widen(map.roads);
+  const river = map.roads.find((r) => r.points.length > 10 && r.points[0][1] < 300)!;
+  const riverLine = river.points;
+  /** After moving east, keep the same place between the river-side road and the main road. */
+  const place = (p: XY): XY => {
+    const [u, v] = move(p);
+    if (u === p[0] || v >= ROAD_V) return [u, v];
+    const top = along(riverLine, p[0]);
+    if (v <= top) return [u, v + along(riverLine, u) - top];
+    return [u, v + (along(riverLine, u) - top) * ((ROAD_V - v) / (ROAD_V - top))];
+  };
+  const roads = map.roads.map((r) => {
+    if (r.name === MAIN_ROAD_NAME) return r;
+    // The river-side road carries on to the top of soi 8, so sois 7 and 8 are joined along the top.
+    if (r === river) {
+      const soi8 = map.roads.find((o) => o.name === 'ซอยเทศบาล 8')!;
+      return { ...r, points: [...r.points, place(soi8.points[0])] };
+    }
+    const points = r.points.map(place);
+    // Soi 4/2 stopped short of the main road: carry it on until it joins.
+    if (r.name === SOI42) points.push([points[points.length - 1][0] + 3, 618]);
+    return { ...r, points };
+  });
+  const drawn = (points: XY[]) => points.map(displayPoint);
+  const houses = map.houses.map((h) => {
+    const [u, v] = displayPoint(place([h.u, h.v]));
+    return { ...h, u, v };
+  });
+  settle(houses, roads.map((r) => ({ ...r, points: drawn(r.points) })), drawn(map.river));
+  for (const h of houses) h.u += NUDGE[h.id] ?? 0;
+  inset(houses.filter((h) => FRONT_ROW.includes(h.id)), ROW_INSET);
+  // Back to map positions: the scene applies displayPoint itself.
+  const undo = (v: number) => (v < ROAD_V ? ROAD_V - (ROAD_V - v) / NORTH_STRETCH : v);
+  return { ...map, roads, houses: houses.map((h) => ({ ...h, v: undo(h.v) })) };
+}
