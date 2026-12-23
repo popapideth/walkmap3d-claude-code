@@ -10,7 +10,7 @@ describe('public/data/map.json', () => {
     expect(validateMap(m)).toEqual([]);
   });
   it('shares a number only where the reference map does', () => {
-    expect(duplicateNumbers(m.houses)).toEqual(['204/1', '355', '54/1', '91']);
+    expect(duplicateNumbers(m.houses)).toEqual(['204/1', '355', '54/1', '77/3', '91']);
   });
   it('has one entry per rowhouse unit', () => {
     for (const no of ['71/3', '71/5', '71/8', '71/9', '71/10', '5', '5/1', '5/2'])

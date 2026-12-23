@@ -15,15 +15,17 @@ export type State = { t: number; x: number; z: number };
 export type Ndc = { nx: number; ny: number };
 
 export const DEFAULTS: Params = {
-  fov0: 45, fov1: 12, pitch0: 32, pitch1: 33, viewH0: 116, viewH1: 30, lift: 0.07,
+  fov0: 45, fov1: 12, pitch0: 32, pitch1: 33, viewH0: 100, viewH1: 28, lift: 0.07,
 };
 
 /** Map image is treated as 2000 x 1414 px; 10 px = 1 world unit. */
 export const mapToWorld = (u: number, v: number) => ({ x: (u - 1000) * 0.1, z: (v - 707) * 0.1 });
 export const BOUNDS = { x: 100, z: 70 };
 /** The land stops here, past the river, so a strip of sky shows without a wide empty plain. */
-export const LAND_EDGE_Z = -155;
+export const LAND_EDGE_Z = -135;
 const SCHOOL_X = -47;
+/** Looks a little south of the map centre, so there is no empty ground beyond the river. */
+const HOME_Z = 12;
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -93,7 +95,7 @@ export function panBy(s: State, p: Params, from: Ndc, to: Ndc, aspect: number): 
 }
 
 /** Opening view: the whole village on wide screens, the school in the middle on tall ones. */
-export const homeState = (aspect: number): State => ({ t: 0, x: aspect >= 1 ? 0 : SCHOOL_X, z: 0 });
+export const homeState = (aspect: number): State => ({ t: 0, x: aspect >= 1 ? 0 : SCHOOL_X, z: HOME_Z });
 
 /** Wheel event to a change in t. Positive = zoom in. */
 export function wheelDelta(deltaY: number, deltaMode: number, ctrlKey: boolean): number {

@@ -47,7 +47,7 @@ describe('opening view', () => {
     expect(groundAtRow(0.09).z).toBeGreaterThan(LAND_EDGE_Z);
   });
   it('gives the village most of the screen', () => {
-    expect(groundAtRow(0.25).z).toBeLessThan(-40); // river bank near the top
+    expect(groundAtRow(0.25).z).toBeLessThan(-30); // river bank near the top
     expect(groundAtRow(1).z).toBeGreaterThan(65); // the bottom of the map is on screen
   });
 });
@@ -90,8 +90,8 @@ describe('limits and home', () => {
     expect(clampState({ t: 3, x: 500, z: -500 })).toEqual({ t: 1, x: 100, z: -70 });
   });
   it('centres the map on wide screens and the school on tall ones', () => {
-    expect(homeState(1.6)).toEqual({ t: 0, x: 0, z: 0 });
-    expect(homeState(0.46)).toEqual({ t: 0, x: -47, z: 0 });
+    expect(homeState(1.6)).toEqual({ t: 0, x: 0, z: 12 });
+    expect(homeState(0.46)).toEqual({ t: 0, x: -47, z: 12 });
   });
   it('maps image pixels to the ground', () => {
     expect(mapToWorld(1000, 707)).toEqual({ x: 0, z: 0 });
@@ -108,5 +108,11 @@ describe('wheelDelta', () => {
   });
   it('trackpad pinch (ctrl) is amplified', () => {
     expect(Math.abs(wheelDelta(-5, 0, true))).toBeGreaterThan(Math.abs(wheelDelta(-5, 0, false)) * 5);
+  });
+});
+
+describe('defaults', () => {
+  it('uses the values the user chose', () => {
+    expect(P).toEqual({ fov0: 45, fov1: 12, pitch0: 32, pitch1: 33, viewH0: 100, viewH1: 28, lift: 0.07 });
   });
 });

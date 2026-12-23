@@ -110,6 +110,28 @@ function plantation(l: Landmark, ground: string, leaf: string, plant: THREE.Buff
   return group;
 }
 
+/** From the road on the near bank to the far bank, leaning towards north as in the map. */
+function bridge(start: { x: number; z: number }, endZ: number, lean: number) {
+  const group = new THREE.Group();
+  const length = (start.z - endZ) / Math.cos(lean);
+  const deckY = 2.2;
+  const box = (w: number, h: number, d: number, colour: string, x: number, y: number, z: number) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(colour));
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  };
+  const ramp = 7;
+  box(5, 0.7, length - ramp * 2, '#8b9099', 0, deckY, -length / 2);
+  for (const [z, dir] of [[-ramp / 2, 1], [-length + ramp / 2, -1]] as const)
+    box(5, 0.7, Math.hypot(ramp, deckY), '#8b9099', 0, deckY / 2, z).rotation.x = dir * Math.atan2(deckY, ramp);
+  for (const x of [-2.4, 2.4]) box(0.3, 0.9, length - ramp * 2, '#c9ced6', x, deckY + 0.8, -length / 2);
+  for (let d = ramp + 3; d < length - ramp; d += 10) box(1.6, deckY, 1.6, '#6f757e', 0, deckY / 2, -d);
+  group.position.set(start.x, 0, start.z);
+  group.rotation.y = -lean;
+  return group;
+}
+
 /** Placeholder models; phase 2 replaces them. Offsets and sizes are in map pixels. */
 function landmark(l: Landmark) {
   const at = (du = 0, dv = 0) => world([l.u + du, l.v + dv]);
@@ -131,11 +153,7 @@ function landmark(l: Landmark) {
   } else if (l.type === 'bank') {
     group.add(building(at(), 7, 5, 4, '#cfe8f3', '#2f9e94', 1.5));
   } else if (l.type === 'bridge') {
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(5, 0.8, 34), mat('#8b9099'));
-    const p = at(0, -40);
-    deck.position.set(p.x, 1.4, p.z);
-    deck.rotation.y = -0.45;
-    group.add(deck);
+    group.add(bridge(world([125, 160]), LAND_EDGE_Z + 6, 0.42));
   } else if (l.type === 'banana') {
     const plant = new THREE.ConeGeometry(1.4, 2.6, 6).translate(0, 1.6, 0);
     group.add(plantation(l, '#7cbb52', '#4f9a2f', plant, 3.6));
@@ -160,7 +178,9 @@ export function buildScene(map: MapData) {
   // The river and the main road carry on past the edges of the picture.
   const extend = (line: XY[]): XY[] => [[-5000, line[0][1]], ...line, [7300, line[line.length - 1][1]]];
   const bank = extend(map.river).map(world);
-  const farBank = [...bank].reverse().map((p) => ({ x: p.x, z: p.z - 50 }));
+  // Water fills everything up to the tree line: no empty land across the river.
+  const farZ = LAND_EDGE_Z + 8;
+  const farBank = [{ x: bank[bank.length - 1].x, z: farZ }, { x: bank[0].x, z: farZ }];
   scene.add(flat([...bank, ...farBank], '#3fa9e0', 0.05));
 
   // A thin line of small trees at the edge of the land.

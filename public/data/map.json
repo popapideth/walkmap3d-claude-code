@@ -35,7 +35,7 @@
     {"id": "h032", "no": "78", "u": 903, "v": 137, "type": "house", "marks": []},
     {"id": "h033", "no": "77/1", "u": 968, "v": 131, "type": "house", "marks": []},
     {"id": "h034", "no": "77/3", "u": 998, "v": 123, "type": "house", "marks": []},
-    {"id": "h035", "no": null, "u": 1029, "v": 114, "type": "house", "marks": []},
+    {"id": "h035", "no": "77/3", "u": 1029, "v": 114, "type": "house", "marks": []},
     {"id": "h036", "no": "116", "u": 998, "v": 173, "type": "house", "marks": []},
     {"id": "h037", "no": null, "u": 1049, "v": 165, "type": "house", "marks": []},
     {"id": "h038", "no": "46/2", "u": 1090, "v": 142, "type": "house", "marks": []},
