@@ -17,7 +17,7 @@ export async function saveData(body: EditorData): Promise<SaveResult> {
       body: JSON.stringify(body),
     });
     if (res.ok) return { ok: true, version: (await res.json()).version };
-    if (res.status === 409) return { ok: false, message: 'มีการบันทึกจากอีกเครื่องแล้ว กรุณาโหลดหน้านี้ใหม่' };
+    if (res.status === 409) return { ok: false, message: 'มีการบันทึกจากอีกเครื่องแล้ว งานของคุณยังเก็บไว้ในเครื่องนี้ โหลดหน้านี้ใหม่แล้วเลือกว่าจะใช้งานนั้นหรือไม่' };
     if (res.status === 400) return { ok: false, message: `ยังไม่ได้บันทึก: ${(await res.json()).problems.join(', ')}` };
     return { ok: false, message: 'ยังไม่ได้บันทึก คอมตอบกลับผิดพลาด ลองอีกครั้ง' };
   } catch {

@@ -39,9 +39,16 @@ export function saveEditorData(root: string, body: unknown): SaveResult {
   if (!Array.isArray(check?.passed) || !check.passed.every((z) => typeof z === 'string'))
     problems.push('ผลตรวจโซนไม่ถูกต้อง');
   if (problems.length) return { status: 400, problems };
-  if (version !== loadEditorData(root).version) return { status: 409 };
-  writeFileSync(join(root, MAP), format(map as MapData));
-  writeFileSync(join(root, CHECK), `${JSON.stringify({ passed: check!.passed })}\n`);
+  const mapText = format(map as MapData);
+  const checkText = `${JSON.stringify({ passed: check!.passed })}\n`;
+  const current = loadEditorData(root).version;
+  if (version !== current) {
+    // A repeat of a save that worked but whose reply was lost is not a conflict.
+    const same = read(join(root, MAP)) === mapText && read(join(root, CHECK)) === checkText;
+    return same ? { status: 200, version: current } : { status: 409 };
+  }
+  writeFileSync(join(root, MAP), mapText);
+  writeFileSync(join(root, CHECK), checkText);
   return { status: 200, version: loadEditorData(root).version };
 }
 

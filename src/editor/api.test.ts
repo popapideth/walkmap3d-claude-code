@@ -20,7 +20,7 @@ describe('saveData', () => {
   });
   it('explains a save from another device', async () => {
     reply(409, { status: 409 });
-    expect(await saveData(body)).toEqual({ ok: false, message: 'มีการบันทึกจากอีกเครื่องแล้ว กรุณาโหลดหน้านี้ใหม่' });
+    expect(await saveData(body)).toEqual({ ok: false, message: 'มีการบันทึกจากอีกเครื่องแล้ว งานของคุณยังเก็บไว้ในเครื่องนี้ โหลดหน้านี้ใหม่แล้วเลือกว่าจะใช้งานนั้นหรือไม่' });
   });
   it('lists the problems of an invalid map', async () => {
     reply(400, { status: 400, problems: ['บ้าน h001: เลขบ้านไม่ถูกต้อง'] });

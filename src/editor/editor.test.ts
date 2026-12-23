@@ -3,7 +3,7 @@ import type { MapData } from '../map/types.ts';
 import { History } from './history.ts';
 import * as ops from './ops.ts';
 import { TapTracker } from './tap.ts';
-import { hitTest, toImage, toScreen, zoomAbout } from './view.ts';
+import { grabReach, hitTest, reach, toImage, toScreen, zoomAbout } from './view.ts';
 import { zoneOf } from './zones.ts';
 
 const base = (): MapData => ({
@@ -151,5 +151,16 @@ describe('zoneOf', () => {
     expect(zoneOf(500, 0)).toBe('B1');
     expect(zoneOf(2000, 1414)).toBe('D3');
     expect(zoneOf(-10, -10)).toBe('A1');
+  });
+});
+
+describe('reach of a finger and of a drag', () => {
+  it('is wider for touch than for a mouse, in picture units', () => {
+    expect(reach('mouse', 2)).toBe(6);
+    expect(reach('touch', 2)).toBe(12);
+  });
+  it('does not let a drag grab a wide area when zoomed far out', () => {
+    expect(grabReach('touch', 0.2)).toBe(20);
+    expect(grabReach('touch', 2)).toBe(12);
   });
 });

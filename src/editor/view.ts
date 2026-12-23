@@ -26,3 +26,8 @@ export function hitTest(houses: House[], u: number, v: number, radius: number): 
   }
   return best;
 }
+
+/** How close, in picture units, a tap has to be: fingers are wider than a mouse pointer. */
+export const reach = (pointerType: string, scale: number) => (pointerType === 'mouse' ? 12 : 24) / scale;
+/** A drag grabs less than a tap when zoomed far out, so looking around does not move things. */
+export const grabReach = (pointerType: string, scale: number) => Math.min(reach(pointerType, scale), 20);

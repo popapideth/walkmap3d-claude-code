@@ -43,6 +43,11 @@ describe('editor data', () => {
     expect(saveEditorData(root, { map, check, version }).status).toBe(409);
     expect(file()).toBe(before);
   });
+  it('accepts a repeat of a save whose reply was lost', () => {
+    const { version } = loadEditorData(root);
+    const first = saveEditorData(root, { map: edited, check, version });
+    expect(saveEditorData(root, { map: edited, check, version })).toEqual(first);
+  });
   it('refuses an invalid map or check and writes nothing', () => {
     const { version } = loadEditorData(root);
     const before = file();

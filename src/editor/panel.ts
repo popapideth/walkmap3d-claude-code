@@ -18,6 +18,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
 export type Panel = {
   data(): MapData;
   change(next: MapData): void;
+  /** Show a message that stays when the form is rebuilt. */
+  warn(message: string): void;
   /** Change the data and drop the selection (after a delete). */
   remove(next: MapData): void;
   newRoad(): [number, number][] | null;
@@ -58,7 +60,7 @@ export function renderSelection(box: HTMLElement, selection: Selection, mode: st
     const number = text(house.no ?? '', (value, input) => {
       const no = normalizeNo(value);
       error.textContent = no === undefined ? 'เลขบ้านไม่ถูกต้อง ใช้แบบ 12 หรือ 12/1 (ยังไม่ได้เปลี่ยน)' : '';
-      if (no === undefined) return;
+      if (no === undefined) return panel.warn(`บ้าน ${id}: เลข "${value}" ไม่ถูกต้อง ยังเป็นเลขเดิม (${current().no ?? 'ไม่มีเลข'})`);
       input.value = no ?? '';
       panel.change(ops.updateHouse(panel.data(), id, { no }));
     });

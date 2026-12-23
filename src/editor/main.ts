@@ -2,12 +2,13 @@ import { MAP_H, MAP_W, type LandmarkType, type MapData } from '../map/types.ts';
 import { normalizeNo } from '../map/validate.ts';
 import { Gesture } from '../gesture.ts';
 import { loadData, saveData, type EditorData } from './api.ts';
+import { clearDraft, loadDraft, saveDraft } from './draft.ts';
 import { draw, type Mode, type Selection } from './draw.ts';
 import { History } from './history.ts';
 import * as ops from './ops.ts';
 import { renderSelection, renderStats, type Panel } from './panel.ts';
 import { TapTracker } from './tap.ts';
-import { hitTest, toImage, zoomAbout, type View } from './view.ts';
+import { grabReach, hitTest, reach, toImage, zoomAbout, type View } from './view.ts';
 import { zoneOf } from './zones.ts';
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -29,6 +30,8 @@ function start(loaded: EditorData, image: HTMLImageElement) {
   let savedPassed = JSON.stringify(passed);
   let mode: Mode = 'house';
   let selection: Selection = null;
+  /** A house found by searching is only highlighted; it can be dragged after it is tapped. */
+  let draggable = true;
   let hideDots = false;
   let newRoad: [number, number][] | null = null;
   let view: View = { scale: 1, x: 0, y: 0 };
@@ -59,9 +62,30 @@ function start(loaded: EditorData, image: HTMLImageElement) {
   }
 
   function refreshBar() {
+    keepDraft();
     saveButton.disabled = saving || !dirty();
     saveButton.textContent = dirty() ? 'บันทึก *' : 'บันทึก';
     renderStats($('#stats'), history.data, passed, goTo);
+  }
+
+  function keepDraft() {
+    if (!dirty()) return clearDraft(localStorage);
+    if (!saveDraft(localStorage, { map: history.data, check: { passed }, version }))
+      say('เครื่องนี้เก็บงานสำรองไม่ได้ กดบันทึกบ่อยๆ', true);
+  }
+
+  /** Brings back work that was not saved before the page was closed or reloaded. */
+  function restoreDraft() {
+    const draft = loadDraft(localStorage);
+    if (!draft) return false;
+    const same = JSON.stringify(draft.map) === JSON.stringify(history.data) && JSON.stringify(draft.check.passed) === savedPassed;
+    if (same) return false;
+    if (draft.version !== version &&
+      !confirm('เครื่องนี้มีงานที่ยังไม่ได้บันทึก แต่หลังจากนั้นมีการบันทึกจากที่อื่นแล้ว\n\nตกลง = ใช้งานในเครื่องนี้ (เมื่อกดบันทึกจะทับของที่บันทึกจากที่อื่น)\nยกเลิก = ทิ้งงานในเครื่องนี้'))
+      return false;
+    history.push(draft.map);
+    passed = [...draft.check.passed];
+    return true;
   }
 
   /** Rebuilds the form. Not called while typing, so clicks on its buttons are not lost. */
@@ -75,8 +99,9 @@ function start(loaded: EditorData, image: HTMLImageElement) {
     redraw();
   }
 
-  function select(next: Selection) {
+  function select(next: Selection, canDrag = true) {
     selection = next;
+    draggable = canDrag;
     refresh();
   }
 
@@ -90,6 +115,7 @@ function start(loaded: EditorData, image: HTMLImageElement) {
     placeType: 'banana' as LandmarkType,
     data: () => history.data,
     change,
+    warn: (message) => say(message, true),
     remove(next) {
       history.push(next);
       select(null);
@@ -131,11 +157,9 @@ function start(loaded: EditorData, image: HTMLImageElement) {
     hideDots = false;
     centreOn(house.u, house.v);
     refreshModes();
-    select({ kind: 'house', id: house.id });
+    select({ kind: 'house', id: house.id }, false);
     say(`${no === null ? 'บ้านไม่มีเลข' : `เลข ${no}`} (${((found - 1) % list.length) + 1}/${list.length})`);
   }
-
-  const reach = (pointerType: string) => (pointerType === 'mouse' ? 12 : 24) / view.scale;
 
   /** The road or river whose line is closest to the point, within reach. */
   function lineAt(u: number, v: number, radius: number) {
@@ -169,7 +193,7 @@ function start(loaded: EditorData, image: HTMLImageElement) {
   }
 
   function tapped(u: number, v: number, pointerType: string) {
-    const radius = reach(pointerType);
+    const radius = reach(pointerType, view.scale);
     if (mode === 'house') {
       if (hideDots) return;
       const id = hitTest(history.data.houses, u, v, radius);
@@ -208,6 +232,7 @@ function start(loaded: EditorData, image: HTMLImageElement) {
   /** Only what is already selected can be dragged, so panning never moves things by accident. */
   function grab(u: number, v: number, radius: number): ((du: number, dv: number) => MapData) | null {
     const data = history.data;
+    if (!draggable) return null;
     if (selection?.kind === 'house' && mode === 'house' && !hideDots) {
       const id = selection.id;
       const h = data.houses.find((x) => x.id === id);
@@ -245,7 +270,7 @@ function start(loaded: EditorData, image: HTMLImageElement) {
     gesture.down(e.pointerId, x, y);
     tap.down(e.pointerId, x, y);
     const at = toImage(view, x, y);
-    const move = down.size === 1 ? grab(at.u, at.v, reach(e.pointerType)) : null;
+    const move = down.size === 1 ? grab(at.u, at.v, grabReach(e.pointerType, view.scale)) : null;
     drag = move ? { id: e.pointerId, x, y, move } : null;
     if (down.size > 1) preview = null;
   });
@@ -273,7 +298,10 @@ function start(loaded: EditorData, image: HTMLImageElement) {
     if (drag?.id === e.pointerId) {
       drag = null;
       preview = null;
-      if (moved && !cancelled) return change(moved);
+      if (moved && !cancelled) {
+        say('ย้ายแล้ว ถ้าไม่ได้ตั้งใจกด ย้อน');
+        return change(moved);
+      }
     }
     if (wasTap) {
       const { x, y } = local(e);
@@ -384,9 +412,10 @@ function start(loaded: EditorData, image: HTMLImageElement) {
   }).observe(canvas);
   image.addEventListener('load', redraw);
 
+  const restored = restoreDraft();
   refreshModes();
   refresh();
-  say('พร้อมตรวจ');
+  say(restored ? 'กู้งานที่ยังไม่ได้บันทึกกลับมาแล้ว กดบันทึกได้เลย' : 'พร้อมตรวจ');
 }
 
 const image = new Image();
