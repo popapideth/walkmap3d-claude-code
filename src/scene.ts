@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LAND_EDGE_Z } from './camera/math.ts';
 import { FIELD, HOUSES, MAIN_ROAD, RIVERBANK, ROADS, SCHOOL, SCHOOL_HALLS, SCHOOL_WINGS, TEMPLE, at, size } from './demo-scene.ts';
 
 const mat = (color: string) => new THREE.MeshLambertMaterial({ color });
@@ -54,22 +55,23 @@ export function buildScene() {
   sun.position.set(60, 100, 80);
   scene.add(sun, new THREE.HemisphereLight('#e6f6ff', '#86a86a', 1.8));
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(50000, 50000).rotateX(-Math.PI / 2), mat('#9ed36a'));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(50000, 3000).rotateX(-Math.PI / 2), mat('#9ed36a'));
+  ground.position.z = LAND_EDGE_Z + 1500;
   scene.add(ground);
 
   const bank = RIVERBANK.map(at);
-  const farBank = [...bank].reverse().map((p) => ({ x: p.x, z: p.z - 110 }));
+  const farBank = [...bank].reverse().map((p) => ({ x: p.x, z: p.z - 22 }));
   scene.add(flat([...bank, ...farBank], '#3fa9e0', 0.05));
 
-  // Low hills on the far bank so the land does not run empty to the horizon.
-  const hill = new THREE.SphereGeometry(1, 32, 16);
-  const greens = [mat('#6fb556'), mat('#5da24d'), mat('#80c062')];
-  for (let i = 0; i < 27; i++) {
-    const mesh = new THREE.Mesh(hill, greens[i % 3]);
-    const row = i % 3;
-    mesh.position.set((i - 13) * 55, 0, -270 - row * 90);
-    mesh.scale.set(75 + row * 20, 16 + row * 14 + (i % 5) * 3, 45);
-    scene.add(mesh);
+  // A thin line of small trees along the far bank.
+  const crown = new THREE.SphereGeometry(1, 12, 8);
+  const greens = [mat('#5da24d'), mat('#6fb556')];
+  for (let i = 0; i < 110; i++) {
+    const tree = new THREE.Mesh(crown, greens[i % 2]);
+    const r = 2 + (i % 3) * 0.5;
+    tree.position.set((i - 55) * 4.6, r * 0.8, LAND_EDGE_Z + 4 + (i % 4));
+    tree.scale.setScalar(r);
+    scene.add(tree);
   }
 
   for (const path of ROADS) scene.add(road(path, size(18), '#b9b19a', 0.1));
@@ -77,7 +79,7 @@ export function buildScene() {
   scene.add(road(MAIN_ROAD, size(6), '#f4f1e4', 0.2));
 
   const roofs = ['#d9472f', '#e98a2b', '#2f78c9', '#c94f7c', '#5d6d7e'];
-  HOUSES.forEach((h, i) => scene.add(building(at(h), 4.2, 2.6, 3.6, '#fdf0dc', roofs[i % roofs.length], 1.8)));
+  HOUSES.forEach((h, i) => scene.add(building(at(h), 5, 3, 4.2, '#fdf0dc', roofs[i % roofs.length], 2.2)));
 
   const field = new THREE.Mesh(new THREE.PlaneGeometry(size(150), size(105)).rotateX(-Math.PI / 2), mat('#5fae48'));
   const f = at(FIELD);

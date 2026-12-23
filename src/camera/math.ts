@@ -7,20 +7,20 @@ export type Params = {
   pitch1: number;
   viewH0: number;
   viewH1: number;
-  /** Horizon height at t = 0, as a fraction of the screen from the top. */
-  horizon: number;
 };
 /** t: 0 = overview, 1 = close up. x, z: the ground point the camera looks at. */
 export type State = { t: number; x: number; z: number };
 export type Ndc = { nx: number; ny: number };
 
 export const DEFAULTS: Params = {
-  fov0: 45, fov1: 12, pitch0: 30, pitch1: 42, viewH0: 115, viewH1: 30, horizon: 0.08,
+  fov0: 45, fov1: 12, pitch0: 42, pitch1: 42, viewH0: 128, viewH1: 30,
 };
 
 /** Map image is treated as 2000 x 1414 px; 10 px = 1 world unit. */
 export const mapToWorld = (u: number, v: number) => ({ x: (u - 1000) * 0.1, z: (v - 707) * 0.1 });
 export const BOUNDS = { x: 100, z: 70 };
+/** The land stops here, just past the river, so a strip of sky shows without a wide empty plain. */
+export const LAND_EDGE_Z = -105;
 const SCHOOL_X = -47;
 
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -32,13 +32,10 @@ export function pose(s: State, p: Params) {
   const pitch = lerp(p.pitch0, p.pitch1, s.t);
   const viewH = Math.exp(lerp(Math.log(p.viewH0), Math.log(p.viewH1), s.t));
   const distance = viewH / (2 * Math.tan(rad(fov / 2)));
-  // Lens shift (fraction of screen height) that puts the horizon at p.horizon when t = 0.
-  const shift0 = 0.5 - (0.5 * Math.tan(rad(p.pitch0))) / Math.tan(rad(p.fov0 / 2)) - p.horizon;
   return {
     fov,
     pitch,
     distance,
-    shift: shift0 * (1 - s.t),
     position: {
       x: s.x,
       y: distance * Math.sin(rad(pitch)),
@@ -49,9 +46,9 @@ export function pose(s: State, p: Params) {
 
 /** Ground point drawn at a screen position (nx, ny in -1..1, ny up). null = sky. */
 export function screenToGround(s: State, p: Params, nx: number, ny: number, aspect: number) {
-  const { fov, pitch, shift, position } = pose(s, p);
+  const { fov, pitch, position } = pose(s, p);
   const h = Math.tan(rad(fov / 2));
-  const up = (ny - 2 * shift) * h;
+  const up = ny * h;
   const sin = Math.sin(rad(pitch));
   const cos = Math.cos(rad(pitch));
   const dirY = -sin + up * cos;
@@ -84,16 +81,15 @@ export function panBy(s: State, p: Params, from: Ndc, to: Ndc, aspect: number): 
   let b = screenToGround(s, p, to.nx, to.ny, aspect);
   if (!onMap(a) || !onMap(b)) {
     // Dragging the sky: measure the same movement at the point the camera looks at instead.
-    const ny = 2 * pose(s, p).shift;
-    a = screenToGround(s, p, 0, ny, aspect);
-    b = screenToGround(s, p, to.nx - from.nx, ny + to.ny - from.ny, aspect);
+    a = screenToGround(s, p, 0, 0, aspect);
+    b = screenToGround(s, p, to.nx - from.nx, to.ny - from.ny, aspect);
   }
   if (!a || !b) return s;
   return clampState({ t: s.t, x: s.x + a.x - b.x, z: s.z + a.z - b.z });
 }
 
 /** Opening view: the whole village on wide screens, the school in the middle on tall ones. */
-export const homeState = (aspect: number): State => ({ t: 0, x: aspect >= 1 ? 0 : SCHOOL_X, z: 26 });
+export const homeState = (aspect: number): State => ({ t: 0, x: aspect >= 1 ? 0 : SCHOOL_X, z: 0 });
 
 /** Wheel event to a change in t. Positive = zoom in. */
 export function wheelDelta(deltaY: number, deltaMode: number, ctrlKey: boolean): number {
