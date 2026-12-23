@@ -1,0 +1,6 @@
+private/
+*.xlsx
+.env*
+node_modules/
+dist/
+.superpowers/
