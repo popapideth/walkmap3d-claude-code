@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULTS as P, clampState, homeState, mapToWorld, panBy, pose, screenToGround, wheelDelta, zoomAt } from './math.ts';
+
+const rad = (d: number) => (d * Math.PI) / 180;
+const S = { t: 0, x: 0, z: 26 };
+const A = 1.5;
+/** screen row (0 = top, 1 = bottom) where the horizon is drawn */
+const horizonRow = (t: number) => {
+  const q = pose({ t, x: 0, z: 0 }, P);
+  return 0.5 - (0.5 * Math.tan(rad(q.pitch))) / Math.tan(rad(q.fov / 2)) - q.shift;
+};
+
+describe('pose', () => {
+  it('overview: 45° lens, 30° pitch, horizon at 8%', () => {
+    const q = pose(S, P);
+    expect(q.fov).toBeCloseTo(45);
+    expect(q.pitch).toBeCloseTo(30);
+    expect(horizonRow(0)).toBeCloseTo(0.08);
+  });
+  it('close up: 12° lens, 42° pitch, no lens shift', () => {
+    const q = pose({ ...S, t: 1 }, P);
+    expect(q.fov).toBeCloseTo(12);
+    expect(q.pitch).toBeCloseTo(42);
+    expect(q.shift).toBeCloseTo(0);
+  });
+  it('interpolates view height in log space', () => {
+    const q = pose({ ...S, t: 0.5 }, P);
+    expect(2 * q.distance * Math.tan(rad(q.fov / 2))).toBeCloseTo(Math.sqrt(P.viewH0 * P.viewH1));
+  });
+  it('always faces -z', () => {
+    const q = pose({ t: 0.3, x: 12, z: -5 }, P);
+    expect(q.position.x).toBe(12);
+    expect(q.position.z).toBeGreaterThan(-5);
+  });
+});
+
+describe('screenToGround', () => {
+  it('returns null on the sky', () => {
+    expect(screenToGround(S, P, 0, 0.95, A)).toBeNull();
+  });
+  it('hits the look target at the screen point where it is drawn', () => {
+    const ny = 2 * pose(S, P).shift; // camera centre, moved by the lens shift
+    const g = screenToGround(S, P, 0, ny, A)!;
+    expect(g.x).toBeCloseTo(0);
+    expect(g.z).toBeCloseTo(26);
+  });
+});
+
+describe('zoomAt', () => {
+  it('keeps the ground point under the pointer', () => {
+    const before = screenToGround(S, P, 0.3, -0.4, A)!;
+    const next = zoomAt(S, P, 0.4, 0.3, -0.4, A);
+    const after = screenToGround(next, P, 0.3, -0.4, A)!;
+    expect(next.t).toBe(0.4);
+    expect(after.x).toBeCloseTo(before.x, 6);
+    expect(after.z).toBeCloseTo(before.z, 6);
+  });
+  it('zooms in place when the pointer is on the sky', () => {
+    expect(zoomAt(S, P, 0.4, 0.5, 0.95, A)).toEqual({ t: 0.4, x: 0, z: 26 });
+  });
+  it('clamps t', () => {
+    expect(zoomAt(S, P, 2, 0, 0, A).t).toBe(1);
+    expect(zoomAt(S, P, -1, 0, 0, A).t).toBe(0);
+  });
+});
+
+describe('panBy', () => {
+  const near = { t: 0.6, x: 0, z: 0 };
+  it('moves the grabbed point with the pointer', () => {
+    const grabbed = screenToGround(near, P, 0, -0.2, A)!;
+    const next = panBy(near, P, { nx: 0, ny: -0.2 }, { nx: 0.1, ny: -0.1 }, A);
+    const now = screenToGround(next, P, 0.1, -0.1, A)!;
+    expect(now.x).toBeCloseTo(grabbed.x, 6);
+    expect(now.z).toBeCloseTo(grabbed.z, 6);
+  });
+  it('does not jump when dragging the sky', () => {
+    const next = panBy(S, P, { nx: 0, ny: 0.95 }, { nx: 0, ny: 0.93 }, A);
+    expect(Math.abs(next.z - S.z)).toBeLessThan(5);
+  });
+});
+
+describe('limits and home', () => {
+  it('keeps the target on the map', () => {
+    expect(clampState({ t: 3, x: 500, z: -500 })).toEqual({ t: 1, x: 100, z: -70 });
+  });
+  it('centres the map on wide screens and the school on tall ones', () => {
+    expect(homeState(1.6)).toEqual({ t: 0, x: 0, z: 26 });
+    expect(homeState(0.46)).toEqual({ t: 0, x: -47, z: 26 });
+  });
+  it('maps image pixels to the ground', () => {
+    expect(mapToWorld(1000, 707)).toEqual({ x: 0, z: 0 });
+    expect(mapToWorld(1100, 607)).toEqual({ x: 10, z: -10 });
+  });
+});
+
+describe('wheelDelta', () => {
+  it('scrolling up zooms in', () => {
+    expect(wheelDelta(-100, 0, false)).toBeGreaterThan(0);
+  });
+  it('line mode matches pixel mode', () => {
+    expect(wheelDelta(3, 1, false)).toBeCloseTo(wheelDelta(48, 0, false));
+  });
+  it('trackpad pinch (ctrl) is amplified', () => {
+    expect(Math.abs(wheelDelta(-5, 0, true))).toBeGreaterThan(Math.abs(wheelDelta(-5, 0, false)) * 5);
+  });
+});

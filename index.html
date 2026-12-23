@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>แผนที่ข้อมูลสุขภาพชุมชน บ้านท่าชัยใหม่ หมู่ที่ 11 โรงพยาบาลส่งเสริมสุขภาพตำบลท่าชัย</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="map" aria-label="แผนที่ 3 มิติ"></canvas>
+    <button id="home" type="button" aria-label="กลับภาพรวม" title="กลับภาพรวม">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z" /></svg>
+    </button>
+    <svg id="compass" viewBox="0 0 100 100" role="img" aria-label="เข็มทิศ ด้านบนคือทิศตะวันตก ด้านขวาคือทิศเหนือ">
+      <circle cx="50" cy="50" r="48" />
+      <path d="M50 26 55 45 74 50 55 55 50 74 45 55 26 50 45 45z" />
+      <text x="50" y="16">W</text>
+      <text x="86" y="51" class="north">N</text>
+      <text x="50" y="86">E</text>
+      <text x="14" y="51">S</text>
+    </svg>
+    <p id="error" hidden>เครื่องหรือเบราว์เซอร์นี้แสดงแผนที่ 3 มิติไม่ได้ ลองอัปเดตเบราว์เซอร์ หรือเปิดด้วย Chrome</p>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,117 @@
+import * as THREE from 'three';
+import { applyPose } from './camera/apply.ts';
+import { DEFAULTS, homeState, panBy, zoomAt, type Ndc, type State } from './camera/math.ts';
+import { attachControls } from './controls.ts';
+import { buildScene } from './scene.ts';
+
+const canvas = document.querySelector<HTMLCanvasElement>('#map')!;
+
+function createRenderer() {
+  try {
+    return new THREE.WebGLRenderer({ canvas, antialias: true });
+  } catch {
+    return null;
+  }
+}
+
+function start(renderer: THREE.WebGLRenderer) {
+  const scene = buildScene();
+  const camera = new THREE.PerspectiveCamera(45, 1, 10, 30000);
+  const params = { ...DEFAULTS };
+  const aspect = () => innerWidth / innerHeight;
+
+  let state: State = homeState(aspect());
+  /** What the view is easing towards: a zoom level about a screen point, or a whole view (home). */
+  let goal: { kind: 'zoom'; t: number; at: Ndc } | { kind: 'view'; to: State } | null = null;
+  let atHome = true;
+  let dirty = true;
+  let showZoom = (_t: number) => {};
+
+  const set = (next: State) => {
+    state = next;
+    dirty = true;
+  };
+
+  attachControls(canvas, {
+    pan(from, to) {
+      goal = null;
+      atHome = false;
+      set(panBy(state, params, from, to, aspect()));
+    },
+    zoomBy(dt, at) {
+      const base = goal?.kind === 'zoom' ? goal.t : state.t;
+      goal = { kind: 'zoom', t: Math.min(1, Math.max(0, base + dt)), at };
+      atHome = false;
+    },
+    pinch(factor, at) {
+      goal = null;
+      atHome = false;
+      const dt = Math.log(factor) / Math.log(params.viewH0 / params.viewH1);
+      set(zoomAt(state, params, state.t + dt, at.nx, at.ny, aspect()));
+    },
+  });
+
+  document.querySelector('#home')!.addEventListener('click', () => {
+    goal = { kind: 'view', to: homeState(aspect()) };
+    atHome = true;
+  });
+
+  const resize = () => {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight, false);
+    if (atHome) {
+      goal = null;
+      state = homeState(aspect());
+    }
+    dirty = true;
+  };
+  addEventListener('resize', resize);
+  resize();
+
+  const step = (dt: number) => {
+    if (!goal) return;
+    const k = 1 - Math.exp(-dt * 9);
+    if (goal.kind === 'zoom') {
+      const left = goal.t - state.t;
+      const done = Math.abs(left) < 0.0005;
+      set(zoomAt(state, params, done ? goal.t : state.t + left * k, goal.at.nx, goal.at.ny, aspect()));
+      if (done) goal = null;
+      return;
+    }
+    const { to } = goal;
+    const done = Math.abs(to.t - state.t) < 0.0005 && Math.hypot(to.x - state.x, to.z - state.z) < 0.02;
+    const mix = (a: number, b: number) => a + (b - a) * k;
+    set(done ? to : { t: mix(state.t, to.t), x: mix(state.x, to.x), z: mix(state.z, to.z) });
+    if (done) goal = null;
+  };
+
+  let last = performance.now();
+  renderer.setAnimationLoop((now) => {
+    step(Math.min(0.1, Math.max(0, (now - last) / 1000)));
+    last = now;
+    if (!dirty) return;
+    dirty = false;
+    applyPose(camera, state, params, innerWidth, innerHeight);
+    renderer.render(scene, camera);
+    showZoom(state.t);
+  });
+
+  if (import.meta.env.DEV) {
+    void import('./devpanel.ts').then(({ mountDevPanel }) => {
+      showZoom = mountDevPanel(
+        params,
+        () => (dirty = true),
+        (t) => {
+          goal = null;
+          atHome = false;
+          set({ ...state, t });
+        },
+      );
+      dirty = true;
+    });
+  }
+}
+
+const renderer = createRenderer();
+if (renderer) start(renderer);
+else document.querySelector<HTMLElement>('#error')!.hidden = false;
