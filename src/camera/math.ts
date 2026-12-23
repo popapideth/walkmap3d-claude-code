@@ -7,13 +7,15 @@ export type Params = {
   pitch1: number;
   viewH0: number;
   viewH1: number;
+  /** How far the overview picture is moved up, as a fraction of screen height. Thins the sky. */
+  lift: number;
 };
 /** t: 0 = overview, 1 = close up. x, z: the ground point the camera looks at. */
 export type State = { t: number; x: number; z: number };
 export type Ndc = { nx: number; ny: number };
 
 export const DEFAULTS: Params = {
-  fov0: 45, fov1: 12, pitch0: 32, pitch1: 42, viewH0: 116, viewH1: 30,
+  fov0: 45, fov1: 12, pitch0: 32, pitch1: 33, viewH0: 116, viewH1: 30, lift: 0.07,
 };
 
 /** Map image is treated as 2000 x 1414 px; 10 px = 1 world unit. */
@@ -36,6 +38,7 @@ export function pose(s: State, p: Params) {
     fov,
     pitch,
     distance,
+    shift: p.lift * (1 - s.t),
     position: {
       x: s.x,
       y: distance * Math.sin(rad(pitch)),
@@ -46,9 +49,9 @@ export function pose(s: State, p: Params) {
 
 /** Ground point drawn at a screen position (nx, ny in -1..1, ny up). null = sky. */
 export function screenToGround(s: State, p: Params, nx: number, ny: number, aspect: number) {
-  const { fov, pitch, position } = pose(s, p);
+  const { fov, pitch, shift, position } = pose(s, p);
   const h = Math.tan(rad(fov / 2));
-  const up = ny * h;
+  const up = (ny - 2 * shift) * h;
   const sin = Math.sin(rad(pitch));
   const cos = Math.cos(rad(pitch));
   const dirY = -sin + up * cos;
@@ -81,8 +84,9 @@ export function panBy(s: State, p: Params, from: Ndc, to: Ndc, aspect: number): 
   let b = screenToGround(s, p, to.nx, to.ny, aspect);
   if (!onMap(a) || !onMap(b)) {
     // Dragging the sky: measure the same movement at the point the camera looks at instead.
-    a = screenToGround(s, p, 0, 0, aspect);
-    b = screenToGround(s, p, to.nx - from.nx, to.ny - from.ny, aspect);
+    const ny = 2 * pose(s, p).shift;
+    a = screenToGround(s, p, 0, ny, aspect);
+    b = screenToGround(s, p, to.nx - from.nx, ny + to.ny - from.ny, aspect);
   }
   if (!a || !b) return s;
   return clampState({ t: s.t, x: s.x + a.x - b.x, z: s.z + a.z - b.z });

@@ -13,10 +13,11 @@ describe('pose', () => {
     expect(q.fov).toBeCloseTo(45);
     expect(q.pitch).toBeCloseTo(32);
   });
-  it('close up: 12° lens, 42° pitch', () => {
+  it('close up: 12° lens, 33° pitch, picture not lifted', () => {
     const q = pose({ ...S, t: 1 }, P);
     expect(q.fov).toBeCloseTo(12);
-    expect(q.pitch).toBeCloseTo(42);
+    expect(q.pitch).toBeCloseTo(33);
+    expect(q.shift).toBeCloseTo(0);
   });
   it('interpolates view height in log space', () => {
     const q = pose({ ...S, t: 0.5 }, P);
@@ -33,8 +34,8 @@ describe('screenToGround', () => {
   it('returns null above the horizon', () => {
     expect(screenToGround(S, P, 0, 3, A)).toBeNull();
   });
-  it('hits the look target at the centre of the screen', () => {
-    const g = screenToGround(S, P, 0, 0, A)!;
+  it('hits the look target where it is drawn, above centre by the lift', () => {
+    const g = screenToGround(S, P, 0, 2 * pose(S, P).shift, A)!;
     expect(g.x).toBeCloseTo(0);
     expect(g.z).toBeCloseTo(26);
   });
@@ -42,12 +43,12 @@ describe('screenToGround', () => {
 
 describe('opening view', () => {
   it('keeps only a thin strip of sky above the land', () => {
-    expect(groundAtRow(0.08).z).toBeLessThan(LAND_EDGE_Z);
-    expect(groundAtRow(0.16).z).toBeGreaterThan(LAND_EDGE_Z);
+    expect(groundAtRow(0.02).z).toBeLessThan(LAND_EDGE_Z);
+    expect(groundAtRow(0.09).z).toBeGreaterThan(LAND_EDGE_Z);
   });
   it('gives the village most of the screen', () => {
-    expect(groundAtRow(0.3).z).toBeLessThan(-40); // river bank near the top
-    expect(groundAtRow(0.95).z).toBeGreaterThan(40); // school grounds near the bottom
+    expect(groundAtRow(0.25).z).toBeLessThan(-40); // river bank near the top
+    expect(groundAtRow(1).z).toBeGreaterThan(65); // the bottom of the map is on screen
   });
 });
 

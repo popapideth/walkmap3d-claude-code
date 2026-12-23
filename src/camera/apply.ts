@@ -8,5 +8,5 @@ export function applyPose(camera: PerspectiveCamera, s: State, p: Params, width:
   camera.aspect = width / height;
   camera.position.set(q.position.x, q.position.y, q.position.z);
   camera.rotation.set((-q.pitch * Math.PI) / 180, 0, 0);
-  camera.updateProjectionMatrix();
+  camera.setViewOffset(width, height, 0, q.shift * height, width, height); // also updates the projection
 }
