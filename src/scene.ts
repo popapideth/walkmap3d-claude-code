@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LAND_EDGE_Z } from './camera/math.ts';
 import { FIELD, HOUSES, MAIN_ROAD, RIVERBANK, ROADS, SCHOOL, SCHOOL_HALLS, SCHOOL_WINGS, TEMPLE, at, size } from './demo-scene.ts';
 
 const mat = (color: string) => new THREE.MeshLambertMaterial({ color });
@@ -54,29 +55,24 @@ export function buildScene() {
   sun.position.set(60, 100, 80);
   scene.add(sun, new THREE.HemisphereLight('#e6f6ff', '#86a86a', 1.8));
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(50000, 50000).rotateX(-Math.PI / 2), mat('#9ed36a'));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(50000, 3000).rotateX(-Math.PI / 2), mat('#9ed36a'));
+  ground.position.z = LAND_EDGE_Z + 1500;
   scene.add(ground);
 
   const bank = RIVERBANK.map(at);
-  const farBank = [...bank].reverse().map((p) => ({ x: p.x, z: p.z - 22 }));
+  const farBank = [...bank].reverse().map((p) => ({ x: p.x, z: p.z - 50 }));
   scene.add(flat([...bank, ...farBank], '#3fa9e0', 0.05));
 
-  // Woods across the river, so the top of the screen is not an empty plain.
-  const woods = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6), mat('#ffffff'), 1600);
-  const greens = ['#5da24d', '#6fb556', '#7fc061'].map((g) => new THREE.Color(g));
-  const spot = new THREE.Object3D();
-  // Fixed pseudo-random spread: the same picture on every visit.
-  let seed = 11;
-  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-  for (let i = 0; i < woods.count; i++) {
-    const r = 2.2 + random() * 1.8;
-    spot.position.set((random() - 0.5) * 1100, r * 0.7, -100 - random() * 320);
-    spot.scale.setScalar(r);
-    spot.updateMatrix();
-    woods.setMatrixAt(i, spot.matrix);
-    woods.setColorAt(i, greens[i % 3]);
+  // A thin line of small trees at the edge of the land.
+  const crown = new THREE.SphereGeometry(1, 12, 8);
+  const greens = [mat('#5da24d'), mat('#6fb556')];
+  for (let i = 0; i < 140; i++) {
+    const tree = new THREE.Mesh(crown, greens[i % 2]);
+    const r = 2.5 + (i % 3) * 0.6;
+    tree.position.set((i - 70) * 5.2, r * 0.8, LAND_EDGE_Z + 4 + (i % 4));
+    tree.scale.setScalar(r);
+    scene.add(tree);
   }
-  scene.add(woods);
 
   for (const path of ROADS) scene.add(road(path, size(18), '#b9b19a', 0.1));
   scene.add(road(MAIN_ROAD, size(75), '#5c6168', 0.15));

@@ -19,6 +19,8 @@ export const DEFAULTS: Params = {
 /** Map image is treated as 2000 x 1414 px; 10 px = 1 world unit. */
 export const mapToWorld = (u: number, v: number) => ({ x: (u - 1000) * 0.1, z: (v - 707) * 0.1 });
 export const BOUNDS = { x: 100, z: 70 };
+/** The land stops here, past the river, so a strip of sky shows without a wide empty plain. */
+export const LAND_EDGE_Z = -155;
 const SCHOOL_X = -47;
 
 const rad = (d: number) => (d * Math.PI) / 180;

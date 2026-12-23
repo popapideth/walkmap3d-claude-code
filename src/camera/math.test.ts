@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULTS as P, clampState, homeState, mapToWorld, panBy, pose, screenToGround, wheelDelta, zoomAt } from './math.ts';
+import { DEFAULTS as P, LAND_EDGE_Z, clampState, homeState, mapToWorld, panBy, pose, screenToGround, wheelDelta, zoomAt } from './math.ts';
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const S = { t: 0, x: 0, z: 26 };
@@ -41,9 +41,9 @@ describe('screenToGround', () => {
 });
 
 describe('opening view', () => {
-  it('shows ground right up to the top edge, no sky', () => {
-    expect(screenToGround(homeState(A), P, 0, 1, A)).not.toBeNull();
-    expect(screenToGround(homeState(0.46), P, 0, 1, 0.46)).not.toBeNull();
+  it('keeps only a thin strip of sky above the land', () => {
+    expect(groundAtRow(0.08).z).toBeLessThan(LAND_EDGE_Z);
+    expect(groundAtRow(0.16).z).toBeGreaterThan(LAND_EDGE_Z);
   });
   it('gives the village most of the screen', () => {
     expect(groundAtRow(0.3).z).toBeLessThan(-40); // river bank near the top
