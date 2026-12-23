@@ -24,6 +24,10 @@ export const BOUNDS = { x: 100, z: 70 };
 /** The land stops here, past the river, so a strip of sky shows without a wide empty plain. */
 export const LAND_EDGE_Z = -135;
 const SCHOOL_X = -47;
+/** About where the far bank of the river is: nothing to see beyond it. */
+const FAR_BANK_Z = -100;
+/** How far past the village the view may be dragged, as a fraction of what is on screen. */
+const SLACK = { top: 0.2, right: 0.1, bottom: 0.1 };
 /** Looks a little south of the map centre, so there is no empty ground beyond the river. */
 const HOME_Z = 12;
 
@@ -65,11 +69,19 @@ export function screenToGround(s: State, p: Params, nx: number, ny: number, aspe
 const onMap = (g: { x: number; z: number } | null): g is { x: number; z: number } =>
   !!g && Math.abs(g.x) <= BOUNDS.x * 1.5 && Math.abs(g.z) <= BOUNDS.z * 1.5;
 
-export const clampState = (s: State): State => ({
-  t: clamp(s.t, 0, 1),
-  x: clamp(s.x, -BOUNDS.x, BOUNDS.x),
-  z: clamp(s.z, -BOUNDS.z, BOUNDS.z),
-});
+/**
+ * Keeps the screen on the village: the more of it is visible, the less the view can move.
+ * The z numbers are how far the screen reaches above and below the target, per unit of view height.
+ */
+export function clampState(s: State, p: Params, aspect: number): State {
+  const t = clamp(s.t, 0, 1);
+  const viewH = Math.exp(lerp(Math.log(p.viewH0), Math.log(p.viewH1), t));
+  const x = Math.max(0, BOUNDS.x - (viewH * aspect) / 2);
+  const right = x + SLACK.right * viewH * aspect;
+  const zMin = Math.min(HOME_Z, FAR_BANK_Z + viewH * 1.12) - SLACK.top * viewH;
+  const zMax = Math.max(HOME_Z, BOUNDS.z + 3 - viewH * 0.61) + SLACK.bottom * viewH;
+  return { t, x: clamp(s.x, -x, right), z: clamp(s.z, zMin, zMax) };
+}
 
 /** Change zoom while the ground point under the pointer stays put. */
 export function zoomAt(s: State, p: Params, newT: number, nx: number, ny: number, aspect: number): State {
@@ -77,8 +89,8 @@ export function zoomAt(s: State, p: Params, newT: number, nx: number, ny: number
   const a = screenToGround(s, p, nx, ny, aspect);
   const b = screenToGround(next, p, nx, ny, aspect);
   // Sky, or ground far beyond the map: a tiny move there is a huge distance, so zoom in place.
-  if (!onMap(a) || !b) return clampState(next);
-  return clampState({ t: next.t, x: s.x + a.x - b.x, z: s.z + a.z - b.z });
+  if (!onMap(a) || !b) return clampState(next, p, aspect);
+  return clampState({ t: next.t, x: s.x + a.x - b.x, z: s.z + a.z - b.z }, p, aspect);
 }
 
 export function panBy(s: State, p: Params, from: Ndc, to: Ndc, aspect: number): State {
@@ -91,7 +103,7 @@ export function panBy(s: State, p: Params, from: Ndc, to: Ndc, aspect: number): 
     b = screenToGround(s, p, to.nx - from.nx, ny + to.ny - from.ny, aspect);
   }
   if (!a || !b) return s;
-  return clampState({ t: s.t, x: s.x + a.x - b.x, z: s.z + a.z - b.z });
+  return clampState({ t: s.t, x: s.x + a.x - b.x, z: s.z + a.z - b.z }, p, aspect);
 }
 
 /** Opening view: the whole village on wide screens, the school in the middle on tall ones. */

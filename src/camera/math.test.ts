@@ -54,10 +54,11 @@ describe('opening view', () => {
 
 describe('zoomAt', () => {
   it('keeps the ground point under the pointer', () => {
-    const before = screenToGround(S, P, 0.3, -0.4, A)!;
-    const next = zoomAt(S, P, 0.4, 0.3, -0.4, A);
+    const from = { t: 0.6, x: 0, z: 0 };
+    const before = screenToGround(from, P, 0.3, -0.4, A)!;
+    const next = zoomAt(from, P, 0.8, 0.3, -0.4, A);
     const after = screenToGround(next, P, 0.3, -0.4, A)!;
-    expect(next.t).toBe(0.4);
+    expect(next.t).toBe(0.8);
     expect(after.x).toBeCloseTo(before.x, 6);
     expect(after.z).toBeCloseTo(before.z, 6);
   });
@@ -80,14 +81,32 @@ describe('panBy', () => {
     expect(now.z).toBeCloseTo(grabbed.z, 6);
   });
   it('does not jump when dragging the sky', () => {
-    const next = panBy(S, P, { nx: 0, ny: 3 }, { nx: 0, ny: 2.98 }, A);
-    expect(Math.abs(next.z - S.z)).toBeLessThan(5);
+    const next = panBy(homeState(A), P, { nx: 0, ny: 3 }, { nx: 0, ny: 2.98 }, A);
+    expect(Math.abs(next.z - homeState(A).z)).toBeLessThan(5);
   });
 });
 
 describe('limits and home', () => {
-  it('keeps the target on the map', () => {
-    expect(clampState({ t: 3, x: 500, z: -500 })).toEqual({ t: 1, x: 100, z: -70 });
+  const clamp = (t: number, x: number, z: number, aspect = 16 / 9) => clampState({ t, x, z }, P, aspect);
+  it('allows some slack at the top, less on the right and bottom, none on the left', () => {
+    const tight = 100 - (100 * (16 / 9)) / 2;
+    expect(clamp(0, -500, 0).x).toBeCloseTo(-tight);
+    expect(clamp(0, 500, 0).x).toBeCloseTo(tight + 0.1 * 100 * (16 / 9));
+    expect(clamp(0, 0, -500).z).toBeCloseTo(12 - 20);
+    expect(clamp(0, 0, 500).z).toBeCloseTo(12 + 10);
+  });
+  it('pans far enough up close to reach the edges of the map', () => {
+    const c = clamp(3, 500, 500);
+    expect(c.t).toBe(1);
+    expect(c.x).toBeGreaterThan(70);
+    expect(c.z).toBeGreaterThan(50);
+    expect(clamp(1, 0, -500).z).toBeLessThan(-60);
+  });
+  it('still pans sideways across the village on a tall screen', () => {
+    expect(clamp(0, 500, 12, 0.46).x).toBeGreaterThan(70);
+  });
+  it('never clamps the opening view', () => {
+    for (const a of [0.46, 1, 1.33, 1.78, 2.2]) expect(clampState(homeState(a), P, a)).toEqual(homeState(a));
   });
   it('centres the map on wide screens and the school on tall ones', () => {
     expect(homeState(1.6)).toEqual({ t: 0, x: 0, z: 12 });
