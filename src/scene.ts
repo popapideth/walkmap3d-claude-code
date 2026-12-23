@@ -1,6 +1,9 @@
 import * as THREE from 'three';
-import { LAND_EDGE_Z } from './camera/math.ts';
-import { FIELD, HOUSES, MAIN_ROAD, RIVERBANK, ROADS, SCHOOL, SCHOOL_HALLS, SCHOOL_WINGS, TEMPLE, at, size } from './demo-scene.ts';
+import { LAND_EDGE_Z, mapToWorld } from './camera/math.ts';
+import { MAIN_ROAD_NAME, type House, type HouseType, type Landmark, type MapData } from './map/types.ts';
+
+type XY = [number, number];
+const world = ([u, v]: XY) => mapToWorld(u, v);
 
 const mat = (color: string) => new THREE.MeshLambertMaterial({ color });
 
@@ -12,10 +15,10 @@ function flat(points: { x: number; z: number }[], color: string, y: number) {
   return mesh;
 }
 
-function road(path: [number, number][], width: number, color: string, y: number) {
+function road(path: XY[], width: number, color: string, y: number) {
   const group = new THREE.Group();
   const material = mat(color);
-  const pts = path.map(at);
+  const pts = path.map(world);
   pts.forEach((p, i) => {
     const joint = new THREE.Mesh(new THREE.CircleGeometry(width / 2, 16).rotateX(-Math.PI / 2), material);
     joint.position.set(p.x, y, p.z);
@@ -48,7 +51,102 @@ function building(p: { x: number; z: number }, w: number, h: number, d: number, 
   return group;
 }
 
-export function buildScene() {
+const ROOFS: Record<HouseType, string> = {
+  house: '#d9472f', shop: '#e98a2b', rowhouse: '#5d6d7e', clinic: '#2e9d63', salon: '#c94f9c',
+};
+
+/** All houses as two instanced meshes (walls, roofs), so phones keep up. */
+function houses(list: House[]) {
+  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mat('#fdf0dc'), list.length);
+  const roofs = new THREE.InstancedMesh(roofGeometry(1, 1, 1), mat('#ffffff'), list.length);
+  const m = new THREE.Matrix4();
+  const colour = new THREE.Color();
+  list.forEach((h, i) => {
+    const { x, z } = world([h.u, h.v]);
+    const w = h.type === 'rowhouse' ? 1.2 : 2.2;
+    walls.setMatrixAt(i, m.makeScale(w, 1.6, 1.8).setPosition(x, 0, z));
+    roofs.setMatrixAt(i, m.makeScale(w * 1.12, 1.1, 2.1).setPosition(x, 1.6, z));
+    roofs.setColorAt(i, colour.set(h.marks.includes('village_head') ? '#f2b705' : ROOFS[h.type]));
+  });
+  return [walls, roofs];
+}
+
+/** Gold ring = village head, yellow gem = health volunteer. Stand-ins for the real symbols. */
+function markers(list: House[]) {
+  const group = new THREE.Group();
+  const add = (h: House, geometry: THREE.BufferGeometry, colour: string, y: number) => {
+    const mesh = new THREE.Mesh(geometry, mat(colour));
+    const { x, z } = world([h.u, h.v]);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+  };
+  const star = new THREE.OctahedronGeometry(0.6);
+  const crown = new THREE.CylinderGeometry(0.9, 0.6, 0.7, 6, 1, true);
+  for (const h of list) {
+    if (h.marks.includes('volunteer')) add(h, star, '#ffd21f', 3.8);
+    if (h.marks.includes('village_head')) add(h, crown, '#ffb000', 5);
+  }
+  return group;
+}
+
+/** Banana grove or cane field: a patch of ground with rows of simple plants. */
+function plantation(l: Landmark, ground: string, leaf: string, plant: THREE.BufferGeometry, gap: number) {
+  const group = new THREE.Group();
+  const { x, z } = world([l.u, l.v]);
+  const w = (l.w ?? 100) * 0.1;
+  const d = (l.h ?? 100) * 0.1;
+  const patch = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat(ground));
+  patch.position.set(x, 0.08, z);
+  const cols = Math.max(1, Math.floor(w / gap));
+  const rows = Math.max(1, Math.floor(d / gap));
+  const plants = new THREE.InstancedMesh(plant, mat(leaf), cols * rows);
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < cols * rows; i++) {
+    plants.setMatrixAt(i, m.makeTranslation(
+      x - w / 2 + ((i % cols) + 0.5) * (w / cols), 0,
+      z - d / 2 + (Math.floor(i / cols) + 0.5) * (d / rows)));
+  }
+  group.add(patch, plants);
+  return group;
+}
+
+/** Placeholder models; phase 2 replaces them. Offsets and sizes are in map pixels. */
+function landmark(l: Landmark) {
+  const at = (du = 0, dv = 0) => world([l.u + du, l.v + dv]);
+  const group = new THREE.Group();
+  if (l.type === 'school') {
+    group.add(building(at(0, -10), 20, 6, 7, '#ffe0a3', '#d92f2f', 3.5));
+    for (const du of [-390, -250, -110, 40]) group.add(building(at(du, 175), 6, 3.5, 13, '#fbe3c0', '#e0662b', 2));
+    for (const du of [-330, -50]) group.add(building(at(du, 290), 11, 2.5, 5, '#eef3f8', '#2468c9', 1.2));
+    const field = new THREE.Mesh(new THREE.PlaneGeometry(20, 13).rotateX(-Math.PI / 2), mat('#5fae48'));
+    const f = at(-280, -30);
+    field.position.set(f.x, 0.09, f.z);
+    group.add(field);
+  } else if (l.type === 'temple') {
+    const temple = building(at(), 22, 6, 12, '#fffaf0', '#c8431f', 6);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(2, 9, 8), mat('#e6b422'));
+    spire.position.y = 15;
+    temple.add(spire);
+    group.add(temple);
+  } else if (l.type === 'bank') {
+    group.add(building(at(), 7, 5, 4, '#cfe8f3', '#2f9e94', 1.5));
+  } else if (l.type === 'bridge') {
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(5, 0.8, 34), mat('#8b9099'));
+    const p = at(0, -40);
+    deck.position.set(p.x, 1.4, p.z);
+    deck.rotation.y = -0.45;
+    group.add(deck);
+  } else if (l.type === 'banana') {
+    const plant = new THREE.ConeGeometry(1.4, 2.6, 6).translate(0, 1.6, 0);
+    group.add(plantation(l, '#7cbb52', '#4f9a2f', plant, 3.6));
+  } else {
+    const plant = new THREE.ConeGeometry(0.4, 2.4, 5).translate(0, 1.2, 0);
+    group.add(plantation(l, '#b9c95a', '#8fae2f', plant, 1.7));
+  }
+  return group;
+}
+
+export function buildScene(map: MapData) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#8fd3f7');
   const sun = new THREE.DirectionalLight('#fff4dc', 2.2);
@@ -59,7 +157,9 @@ export function buildScene() {
   ground.position.z = LAND_EDGE_Z + 1500;
   scene.add(ground);
 
-  const bank = RIVERBANK.map(at);
+  // The river and the main road carry on past the edges of the picture.
+  const extend = (line: XY[]): XY[] => [[-5000, line[0][1]], ...line, [7300, line[line.length - 1][1]]];
+  const bank = extend(map.river).map(world);
   const farBank = [...bank].reverse().map((p) => ({ x: p.x, z: p.z - 50 }));
   scene.add(flat([...bank, ...farBank], '#3fa9e0', 0.05));
 
@@ -74,25 +174,14 @@ export function buildScene() {
     scene.add(tree);
   }
 
-  for (const path of ROADS) scene.add(road(path, size(18), '#b9b19a', 0.1));
-  scene.add(road(MAIN_ROAD, size(75), '#5c6168', 0.15));
-  scene.add(road(MAIN_ROAD, size(6), '#f4f1e4', 0.2));
-
-  const roofs = ['#d9472f', '#e98a2b', '#2f78c9', '#c94f7c', '#5d6d7e'];
-  HOUSES.forEach((h, i) => scene.add(building(at(h), 5, 3, 4.2, '#fdf0dc', roofs[i % roofs.length], 2.2)));
-
-  const field = new THREE.Mesh(new THREE.PlaneGeometry(size(150), size(105)).rotateX(-Math.PI / 2), mat('#5fae48'));
-  const f = at(FIELD);
-  field.position.set(f.x, 0.1, f.z);
-  scene.add(field);
-  scene.add(building(at(SCHOOL), size(240), 7, size(90), '#ffe0a3', '#d92f2f', 4));
-  for (const w of SCHOOL_WINGS) scene.add(building(at(w), size(78), 4, size(165), '#fbe3c0', '#e0662b', 2.5));
-  for (const h of SCHOOL_HALLS) scene.add(building(at(h), size(125), 3, size(58), '#eef3f8', '#2468c9', 1.5));
-
-  const temple = building(at(TEMPLE), size(230), 6, size(130), '#fffaf0', '#c8431f', 6);
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(2, 9, 8), mat('#e6b422'));
-  spire.position.y = 15;
-  temple.add(spire);
-  scene.add(temple);
+  for (const r of map.roads) {
+    if (r.name !== MAIN_ROAD_NAME) scene.add(road(r.points, r.width * 0.1, '#b9b19a', 0.1));
+    else {
+      scene.add(road(extend(r.points), r.width * 0.1, '#5c6168', 0.15));
+      scene.add(road(extend(r.points), 0.5, '#f4f1e4', 0.2));
+    }
+  }
+  scene.add(...houses(map.houses), markers(map.houses));
+  for (const l of map.landmarks) scene.add(landmark(l));
   return scene;
 }

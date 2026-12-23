@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { applyPose } from './camera/apply.ts';
 import { DEFAULTS, homeState, panBy, zoomAt, type Ndc, type State } from './camera/math.ts';
 import { attachControls } from './controls.ts';
+import type { MapData } from './map/types.ts';
+import { validateMap } from './map/validate.ts';
 import { buildScene } from './scene.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#map')!;
@@ -14,8 +16,15 @@ function createRenderer() {
   }
 }
 
-function start(renderer: THREE.WebGLRenderer) {
-  const scene = buildScene();
+async function loadMap(): Promise<MapData> {
+  const res = await fetch(`${import.meta.env.BASE_URL}data/map.json`);
+  const data: unknown = await res.json();
+  if (!res.ok || validateMap(data).length) throw new Error('bad map data');
+  return data as MapData;
+}
+
+function start(renderer: THREE.WebGLRenderer, map: MapData) {
+  const scene = buildScene(map);
   const camera = new THREE.PerspectiveCamera(45, 1, 10, 30000);
   const params = { ...DEFAULTS };
   const aspect = () => innerWidth / innerHeight;
@@ -113,5 +122,15 @@ function start(renderer: THREE.WebGLRenderer) {
 }
 
 const renderer = createRenderer();
-if (renderer) start(renderer);
-else document.querySelector<HTMLElement>('#error')!.hidden = false;
+const showError = (message?: string) => {
+  const el = document.querySelector<HTMLElement>('#error')!;
+  if (message) el.textContent = message;
+  el.hidden = false;
+};
+
+if (renderer) {
+  loadMap().then(
+    (map) => start(renderer, map),
+    () => showError('โหลดข้อมูลแผนที่ไม่ได้ ลองเปิดหน้านี้ใหม่'),
+  );
+} else showError();
