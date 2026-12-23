@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>เครื่องมือตรวจแผนที่</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/editor/editor.css" />
+  </head>
+  <body>
+    <header>
+      <button id="save" type="button" disabled>บันทึก</button>
+      <button id="undo" type="button">ย้อน</button>
+      <span id="modes">
+        <button type="button" data-mode="house">บ้าน</button>
+        <button type="button" data-mode="place">สถานที่</button>
+        <button type="button" data-mode="road">ถนน</button>
+      </span>
+      <button id="dots" type="button">ซ่อนจุด</button>
+      <span id="status" role="status">กำลังโหลด…</span>
+    </header>
+    <main><canvas id="map" aria-label="แผนที่สำหรับตรวจ"></canvas></main>
+    <aside>
+      <button id="fold" type="button">ย่อ/ขยายแผง</button>
+      <div id="selection"></div>
+      <div id="check">
+        <button id="zone" type="button"></button>
+        <label>ค้นเลขบ้าน <input id="search" inputmode="text" autocomplete="off" /></label>
+        <div id="stats"></div>
+      </div>
+    </aside>
+    <script type="module" src="/src/editor/main.ts"></script>
+  </body>
+</html>

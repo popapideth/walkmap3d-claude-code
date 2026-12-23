@@ -1,0 +1,31 @@
+:root { font-family: 'Leelawadee UI', 'Noto Sans Thai', Thonburi, system-ui, sans-serif; color: #17324d; font-size: 16px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { display: grid; height: 100dvh; grid-template: 'head head' auto 'map side' 1fr / 1fr 290px; }
+[hidden] { display: none !important; }
+header { grid-area: head; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; background: #eef5fb; }
+main { grid-area: map; position: relative; min-height: 0; min-width: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; background: #dfe6ec; }
+aside { grid-area: side; overflow: auto; padding: 10px; border-left: 1px solid #c8d6e2; background: #fff; }
+button, input, select { font: inherit; min-height: 40px; border-radius: 8px; border: 1px solid #1769c2; background: #fff; color: #17324d; padding: 6px 10px; }
+button { cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.on { background: #1769c2; color: #fff; }
+button.danger { border-color: #c62828; color: #c62828; }
+#modes { display: inline-flex; gap: 2px; }
+#status { flex: 1 1 160px; }
+#status.error, .error { color: #c62828; font-weight: 700; }
+aside h2 { font-size: 1.05rem; margin: 4px 0 8px; }
+aside label { display: block; margin: 8px 0; }
+aside input:not([type='checkbox']), aside select { display: block; width: 100%; }
+aside input[type='checkbox'] { min-height: 0; width: 20px; height: 20px; vertical-align: middle; }
+aside button { margin: 4px 4px 4px 0; }
+#fold { display: none; }
+#check { border-top: 1px solid #c8d6e2; margin-top: 10px; padding-top: 10px; }
+
+@media (max-width: 700px) {
+  body { grid-template: 'head' auto 'map' 1fr 'side' auto / 1fr; }
+  aside { max-height: 45dvh; border-left: 0; border-top: 2px solid #1769c2; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  #fold { display: block; width: 100%; }
+  aside.folded > :not(#fold) { display: none; }
+}
