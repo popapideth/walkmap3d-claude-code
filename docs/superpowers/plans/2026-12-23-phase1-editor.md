@@ -1,5 +1,7 @@
 # Phase 1 Map Editor Implementation Plan
 
+> Added by the user: the draft includes all places and symbols (incl. banana grove, sugarcane, bridge); the editor edits places too (mode `สถานที่`, in Task 7); house ids never change under any edit; before the Task 8 check, report `mapStats` against roofs ≈ 353, unique numbers 302, อสม. 17, and list duplicates.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** `public/data/map.json` holds every house, number, road and landmark on `docs/ref/map.jpg`, checked by the user in a dev-only `/editor`.
@@ -40,12 +42,13 @@ type HouseType = 'house'|'shop'|'rowhouse'|'clinic'|'salon'
 type Mark = 'village_head'|'volunteer'
 type House = { id: string; no: string|null; u: number; v: number; type: HouseType; marks: Mark[]; name?: string }
 type Road = { name: string; points: [number, number][]; width: number }
-type Landmark = { type: 'school'|'temple'|'bank'|'bridge'; name: string; u: number; v: number }
+type Landmark = { type: 'school'|'temple'|'bank'|'bridge'|'banana'|'sugarcane'; name: string; u: number; v: number; w?: number; h?: number }
 type MapData = { nextId: number; houses: House[]; roads: Road[]; river: [number, number][]; landmarks: Landmark[] }
 MAIN_ROAD_NAME = 'ถนนสายหลัก'
 normalizeNo(input: string): string | null | undefined   // null = empty, undefined = invalid
 validateMap(data: unknown): string[]                    // Thai problem messages; [] = valid
 duplicateNumbers(houses: House[]): string[]             // sorted
+mapStats(d: MapData): { roofs; uniqueNumbers; volunteers; duplicates: string[] }
 ```
 
 - [ ] **Step 1: Write failing tests**
@@ -124,6 +127,7 @@ Endpoints: `GET /__editor/data`, `POST /__editor/save`, `GET /__editor/map.jpg`.
 addHouse(d, u, v): { data: MapData; id: string }
 updateHouse(d, id, patch: Partial<Omit<House,'id'>>): MapData
 removeHouse(d, id): MapData
+addLandmark(d, type, u, v), updateLandmark(d, i, patch), removeLandmark(d, i)
 addRoad(d, points), updateRoad(d, i, {name?, width?}), removeRoad(d, i)
 movePoint(d, road, i, u, v), insertPoint(d, road, after, u, v), removePoint(d, road, i)  // road with <2 points is removed
 nearestSegment(road: Road, u, v): { after: number; distance: number }
@@ -140,6 +144,7 @@ class TapTracker { down(id, x, y); move(id, x, y); up(id): boolean }  // true on
 ```
 
 - [ ] **Step 1: Write failing tests**
+  - `updateHouse`, `removeHouse`, `addHouse` and the landmark ops leave every other house `id` unchanged.
   - `addHouse` uses `nextId` (`h007` for 7), type `house`, `no: null`, input unchanged.
   - add → `undo` → add gives a different id (`History` keeps the highest `nextId`).
   - `dirty` is false at start, true after `push`, false after `markSaved(history.data)`, and stays true if `push` happened after the data passed to `markSaved`.
@@ -185,4 +190,5 @@ class TapTracker { down(id, x, y); move(id, x, y); up(id): boolean }  // true on
 - [ ] **Step 1:** `npm test && npm run build` → pass; `dist/` has no `editor.html` and no `map.jpg`.
 - [ ] **Step 2:** README, in plain Thai: start with `npm run dev`, open `http://localhost:5173/editor` (phone: the Network address + `/editor`), how to check a zone and save.
 - [ ] **Step 3: Commit** `docs: how to check the map`
-- [ ] **Step 4:** Ask the user to check all 12 zones with `docs/map-unclear.md` beside them. Phase 1 is done only when they confirm; then commit their `map.json` and `map-check.json`.
+- [ ] **Step 4:** Report `mapStats` of `map.json` against ≈ 353 / 302 / 17 and the duplicate list; say where each difference comes from.
+- [ ] **Step 5:** Ask the user to check all 12 zones with `docs/map-unclear.md` beside them. Phase 1 is done only when they confirm; then commit their `map.json` and `map-check.json`.
