@@ -10,6 +10,23 @@ const CHEDI_DU = -112;
 /** As large as the green ground between the roads takes, without hiding the main road behind. */
 const HALL_SIZE = 1;
 const CHEDI_SIZE = 1.15;
+/** How the two roads beside the temple lean on map.json: rise over run of each. */
+const ROAD_BELOW = Math.atan2(26, 299); // soi 7 foot to the east edge
+const ROAD_LEFT = Math.atan2(52, 336); // soi 7
+
+/**
+ * Turns the whole temple about its point so its front runs with the road below and its sides with
+ * the road on the left. The two are not quite square to each other, so each direction has its own.
+ */
+function alignToRoads(group: THREE.Group, x: number, z: number) {
+  const lean = new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(Math.cos(ROAD_BELOW), 0, Math.sin(ROAD_BELOW)),
+    new THREE.Vector3(0, 1, 0),
+    new THREE.Vector3(-Math.sin(ROAD_LEFT), 0, Math.cos(ROAD_LEFT)),
+  );
+  group.matrix.makeTranslation(x, 0, z).multiply(lean).multiply(new THREE.Matrix4().makeTranslation(-x, 0, -z));
+  group.matrixAutoUpdate = false;
+}
 
 /** The ground of the temple (at 1880, 912) as a rectangle on the map, for keeping plants off it. */
 export const TEMPLE_GROUND = { left: 1728, right: 1998, top: 815, bottom: 1025 };
@@ -100,5 +117,7 @@ export function templeModel(l: Landmark) {
   const { x, z } = world(l.u + HALL_DU, l.v);
   name.position.set(x, 1.3, z + 10.6 * HALL_SIZE);
   group.add(name);
+  const centre = world(l.u, l.v);
+  alignToRoads(group, centre.x, centre.z);
   return group;
 }

@@ -59,14 +59,24 @@ const NUDGE: Record<string, number> = { h148: 10, h126: -15,
   h057: 5, h058: 5, h060: 5, h065: 5, h066: 5,
   // 91, a little to the left so the house in front hides less of it.
   h236: -5,
-  // 204/1, to the left so 19 does not hide it.
-  h094: -16 };
+  // 204/1, to the left so 19 does not hide it, and 19 a little the same way.
+  h094: -36, h096: -8,
+  // 29, 27 and 27/2, over towards the road on their right.
+  h085: 4, h091: 29, h093: 17,
+  // 130, with 25/1 below it to the left, above and right of 25.
+  h084: 8, h087: 15,
+  // 17/3, out from behind the trees on its left, and 27/1 over to make room.
+  h098: 18, h100: 9 };
 /** The same, positive = south: 535, 14/3, 221, 91/2 and its neighbour, 21/2. */
 const NUDGE_V: Record<string, number> = { h333: -8, h346: -8, h347: -8, h326: 8, h327: 8, h345: 8, h035: 3,
   // 91 and 6/4, up towards 23.
   h236: -10, h240: -10,
   // 19, 17/1 and 35, up and evenly spaced.
-  h096: -14, h097: -9, h101: -5 };
+  h096: -14, h097: -9, h101: -5,
+  // 29, 27 and 27/2, spread down so each shows below the one above.
+  h085: 1, h091: 20, h093: 26,
+  // 130, 25/1 and 17/3.
+  h084: -11, h087: 4, h098: -8 };
 /** The cane field is drawn smaller, inside the roads around it. */
 const CANE = { u: 1846, v: 1346, w: 268, h: 122 };
 
