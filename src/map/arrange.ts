@@ -48,12 +48,14 @@ function widen(roads: Road[]) {
 
 /** Single houses the user asked to move, in map pixels, positive = east: 80/1 and 126. */
 const NUDGE: Record<string, number> = { h148: 10, h126: -15,
+  // 77/3, moved up beside 77/1.
+  h035: -28,
   // The block by the banana grove, spread east up to its straightened road.
   h223: 18, h224: 24, h225: 27, h265: 33, h266: 36, h299: -1, h300: -1, h309: 42, h310: 43, h303: 0,
   // Beside the cane field.
   h336: -4, h351: -4, h352: -8, h353: -8, h354: -8 };
 /** The same, positive = south: 535, 14/3, 221, 91/2 and its neighbour, 21/2. */
-const NUDGE_V: Record<string, number> = { h333: -8, h346: -8, h347: -8, h326: 8, h327: 8, h345: 8 };
+const NUDGE_V: Record<string, number> = { h333: -8, h346: -8, h347: -8, h326: 8, h327: 8, h345: 8, h035: 3 };
 /** The cane field is drawn smaller, inside the roads around it. */
 const CANE = { u: 1846, v: 1346, w: 268, h: 122 };
 

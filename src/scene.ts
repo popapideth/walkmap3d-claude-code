@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LAND_EDGE_Z, mapToWorld } from './camera/math.ts';
 import { arrange } from './map/arrange.ts';
 import { displayPoint } from './map/layout.ts';
+import { cornerModels, inCorner } from './models/corner.ts';
 import { MAIN_ROAD_NAME, type House, type HouseType, type Landmark, type MapData } from './map/types.ts';
 
 type XY = [number, number];
@@ -198,13 +199,14 @@ export function buildScene(source: MapData) {
   }
 
   for (const r of map.roads) {
-    if (r.name !== MAIN_ROAD_NAME) scene.add(road(r.points, r.width * 0.1, '#b9b19a', 0.1));
+    if (r.name !== MAIN_ROAD_NAME) scene.add(road(r.points, r.width * 0.1 + 0.45, '#e9e4d3', 0.09), road(r.points, r.width * 0.1, '#8f949b', 0.12));
     else {
       scene.add(road(extend(r.points), r.width * 0.1, '#5c6168', 0.15));
       scene.add(road(extend(r.points), 0.5, '#f4f1e4', 0.2));
     }
   }
-  scene.add(...houses(map.houses), markers(map.houses));
-  for (const l of map.landmarks) scene.add(landmark(l));
+  // Phase 2 style sample: one corner uses the new models.
+  scene.add(...houses(map.houses.filter((h) => !inCorner(h))), markers(map.houses), cornerModels(map));
+  for (const l of map.landmarks) if (l.type !== 'bank') scene.add(landmark(l));
   return scene;
 }

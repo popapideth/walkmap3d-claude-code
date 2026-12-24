@@ -13,10 +13,10 @@ describe('pose', () => {
     expect(q.fov).toBeCloseTo(45);
     expect(q.pitch).toBeCloseTo(32);
   });
-  it('close up: 12° lens, 51° pitch, picture not lifted', () => {
+  it('close up: 12° lens, 33° pitch, picture not lifted', () => {
     const q = pose({ ...S, t: 1 }, P);
     expect(q.fov).toBeCloseTo(12);
-    expect(q.pitch).toBeCloseTo(51);
+    expect(q.pitch).toBeCloseTo(33);
     expect(q.shift).toBeCloseTo(0);
   });
   it('interpolates view height in log space', () => {
@@ -42,13 +42,12 @@ describe('screenToGround', () => {
 });
 
 describe('opening view', () => {
-  it('keeps only a thin strip of sky above the land', () => {
-    expect(groundAtRow(0.02).z).toBeLessThan(LAND_EDGE_Z);
-    expect(groundAtRow(0.09).z).toBeGreaterThan(LAND_EDGE_Z);
+  it('is close enough that no sky shows: the top of the screen is still land', () => {
+    expect(groundAtRow(0.02).z).toBeGreaterThan(LAND_EDGE_Z);
   });
   it('gives the village most of the screen', () => {
-    expect(groundAtRow(0.25).z).toBeLessThan(-30); // river bank near the top
-    expect(groundAtRow(1).z).toBeGreaterThan(65); // the bottom of the map is on screen
+    expect(groundAtRow(0.25).z).toBeLessThan(-20); // river bank near the top
+    expect(groundAtRow(1).z).toBeGreaterThan(55); // the user's closer view: the lowest houses need a drag
   });
 });
 
@@ -89,11 +88,12 @@ describe('panBy', () => {
 describe('limits and home', () => {
   const clamp = (t: number, x: number, z: number, aspect = 16 / 9) => clampState({ t, x, z }, P, aspect);
   it('allows some slack at the top, less on the right and bottom, none on the left', () => {
-    const tight = 100 - (100 * (16 / 9)) / 2;
+    const view = P.viewH0;
+    const tight = 100 - (view * (16 / 9)) / 2;
     expect(clamp(0, -500, 0).x).toBeCloseTo(-tight);
-    expect(clamp(0, 500, 0).x).toBeCloseTo(tight + 0.1 * 100 * (16 / 9));
-    expect(clamp(0, 0, -500).z).toBeCloseTo(12 - 20);
-    expect(clamp(0, 0, 500).z).toBeCloseTo(12 + 10);
+    expect(clamp(0, 500, 0).x).toBeCloseTo(tight + 0.1 * view * (16 / 9));
+    expect(clamp(0, 0, -500).z).toBeCloseTo(Math.min(12, -100 + view * 1.12) - 0.2 * view);
+    expect(clamp(0, 0, 500).z).toBeCloseTo(Math.max(12, 73 - view * 0.61) + 0.1 * view);
   });
   it('pans far enough up close to reach the edges of the map', () => {
     const c = clamp(3, 500, 500);
@@ -132,6 +132,6 @@ describe('wheelDelta', () => {
 
 describe('defaults', () => {
   it('uses the values the user chose', () => {
-    expect(P).toEqual({ fov0: 45, fov1: 12, pitch0: 32, pitch1: 51, viewH0: 100, viewH1: 28, lift: 0.07 });
+    expect(P).toEqual({ fov0: 45, fov1: 12, pitch0: 32, pitch1: 33, viewH0: 76, viewH1: 23, lift: 0.07 });
   });
 });
