@@ -15,7 +15,7 @@ export type State = { t: number; x: number; z: number };
 export type Ndc = { nx: number; ny: number };
 
 export const DEFAULTS: Params = {
-  fov0: 45, fov1: 12, pitch0: 32, pitch1: 33, viewH0: 100, viewH1: 28, lift: 0.07,
+  fov0: 45, fov1: 12, pitch0: 32, pitch1: 51, viewH0: 100, viewH1: 28, lift: 0.07,
 };
 
 /** Map image is treated as 2000 x 1414 px; 10 px = 1 world unit. */

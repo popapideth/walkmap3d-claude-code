@@ -139,11 +139,11 @@ function landmark(l: Landmark) {
   const at = (du = 0, dv = 0) => world([l.u + du, l.v + dv]);
   const group = new THREE.Group();
   if (l.type === 'school') {
-    group.add(building(at(0, -10), 20, 6, 7, '#ffe0a3', '#d92f2f', 3.5));
-    for (const du of [-390, -250, -110, 40]) group.add(building(at(du, 175), 6, 3.5, 13, '#fbe3c0', '#e0662b', 2));
-    for (const du of [-330, -50]) group.add(building(at(du, 290), 11, 2.5, 5, '#eef3f8', '#2468c9', 1.2));
+    group.add(building(at(0, 20), 20, 6, 7, '#ffe0a3', '#d92f2f', 3.5));
+    for (const du of [-390, -250, -110, 40]) group.add(building(at(du, 161), 6, 3.5, 10.2, '#fbe3c0', '#e0662b', 2));
+    for (const du of [-330, -50]) group.add(building(at(du, 275), 11, 2.5, 5, '#eef3f8', '#2468c9', 1.2));
     const field = new THREE.Mesh(new THREE.PlaneGeometry(20, 13).rotateX(-Math.PI / 2), mat('#5fae48'));
-    const f = at(-280, -30);
+    const f = at(-280, 10);
     field.position.set(f.x, 0.09, f.z);
     group.add(field);
   } else if (l.type === 'temple') {

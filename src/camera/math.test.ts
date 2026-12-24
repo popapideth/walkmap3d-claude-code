@@ -13,10 +13,10 @@ describe('pose', () => {
     expect(q.fov).toBeCloseTo(45);
     expect(q.pitch).toBeCloseTo(32);
   });
-  it('close up: 12° lens, 33° pitch, picture not lifted', () => {
+  it('close up: 12° lens, 51° pitch, picture not lifted', () => {
     const q = pose({ ...S, t: 1 }, P);
     expect(q.fov).toBeCloseTo(12);
-    expect(q.pitch).toBeCloseTo(33);
+    expect(q.pitch).toBeCloseTo(51);
     expect(q.shift).toBeCloseTo(0);
   });
   it('interpolates view height in log space', () => {
@@ -132,6 +132,6 @@ describe('wheelDelta', () => {
 
 describe('defaults', () => {
   it('uses the values the user chose', () => {
-    expect(P).toEqual({ fov0: 45, fov1: 12, pitch0: 32, pitch1: 33, viewH0: 100, viewH1: 28, lift: 0.07 });
+    expect(P).toEqual({ fov0: 45, fov1: 12, pitch0: 32, pitch1: 51, viewH0: 100, viewH1: 28, lift: 0.07 });
   });
 });

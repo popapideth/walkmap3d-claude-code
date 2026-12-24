@@ -46,8 +46,22 @@ function widen(roads: Road[]) {
   };
 }
 
-/** Single houses the user asked to move, in map pixels to the east: 80/1, bottom left of its block. */
-const NUDGE: Record<string, number> = { h148: 10 };
+/** Single houses the user asked to move, in map pixels, positive = east: 80/1 and 126. */
+const NUDGE: Record<string, number> = { h148: 10, h126: -15,
+  // The block by the banana grove, spread east up to its straightened road.
+  h223: 18, h224: 24, h225: 27, h265: 33, h266: 36, h299: -1, h300: -1, h309: 42, h310: 43, h303: 0,
+  // Beside the cane field.
+  h336: -4, h351: -4, h352: -8, h353: -8, h354: -8 };
+/** The same, positive = south: 535, 14/3, 221, 91/2 and its neighbour, 21/2. */
+const NUDGE_V: Record<string, number> = { h333: -8, h346: -8, h347: -8, h326: 8, h327: 8, h345: 8 };
+/** The cane field is drawn smaller, inside the roads around it. */
+const CANE = { u: 1846, v: 1346, w: 268, h: 122 };
+
+/** The road east of that block runs straight, parallel to the road east of it, instead of bending round close to the houses. */
+const BLOCK_ROAD_START: XY = [1661, 644];
+const BLOCK_ROAD: XY[] = [[1718, 644], [1695, 772], [1630, 810]];
+/** The banana grove is drawn smaller, clear of houses 68/2 and 38/4. */
+const BANANA = { u: 1405, v: 955, w: 150, h: 180 };
 
 /** The front row of the block between soi 4/1 and soi 4/2: 71/5 ... 62. */
 const FRONT_ROW = ['h166', 'h167', 'h168', 'h169', 'h170', 'h171', 'h172', 'h173', 'h174', 'h175'];
@@ -131,6 +145,9 @@ export function arrange(source: MapData): MapData {
   };
   const roads = map.roads.map((r) => {
     if (r.name === MAIN_ROAD_NAME) return r;
+    const [start] = r.points;
+    if (start[0] === BLOCK_ROAD_START[0] && start[1] === BLOCK_ROAD_START[1])
+      return { ...r, points: [...BLOCK_ROAD, ...r.points.slice(3)] };
     // The river-side road carries on to the top of soi 8, so sois 7 and 8 are joined along the top.
     if (r === river) {
       const soi8 = map.roads.find((o) => o.name === 'ซอยเทศบาล 8')!;
@@ -147,9 +164,13 @@ export function arrange(source: MapData): MapData {
     return { ...h, u, v };
   });
   settle(houses, roads.map((r) => ({ ...r, points: drawn(r.points) })), drawn(map.river));
-  for (const h of houses) h.u += NUDGE[h.id] ?? 0;
+  for (const h of houses) {
+    h.u += NUDGE[h.id] ?? 0;
+    h.v += NUDGE_V[h.id] ?? 0;
+  }
   inset(houses.filter((h) => FRONT_ROW.includes(h.id)), ROW_INSET);
   // Back to map positions: the scene applies displayPoint itself.
   const undo = (v: number) => (v < ROAD_V ? ROAD_V - (ROAD_V - v) / NORTH_STRETCH : v);
-  return { ...map, roads, houses: houses.map((h) => ({ ...h, v: undo(h.v) })) };
+  const landmarks = map.landmarks.map((l) => (l.type === 'banana' ? { ...l, ...BANANA } : l.type === 'sugarcane' ? { ...l, ...CANE } : l));
+  return { ...map, roads, landmarks, houses: houses.map((h) => ({ ...h, v: undo(h.v) })) };
 }
