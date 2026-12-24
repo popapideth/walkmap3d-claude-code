@@ -3,6 +3,7 @@
  * the roads and apart from each other. map.json itself is not changed.
  */
 import { displayPoint, NORTH_STRETCH, placePoint, ROAD_V, spreadEast } from './layout.ts';
+import { roundCorners } from './smooth.ts';
 import { MAIN_ROAD_NAME, type House, type MapData, type Road } from './types.ts';
 
 type XY = [number, number];
@@ -142,6 +143,128 @@ function settle(houses: House[], roads: Road[], bank: XY[]) {
   offRoads();
 }
 
+/** How far before and after a corner a road starts to bend, and how far a junction may shift. */
+const BEND = 90;
+const JOIN_SLACK = 4;
+
+/** Where the bridge leaves the road, in map.json: the corner there has to stay. */
+const BRIDGE_FOOT: XY = [125, 160];
+const near = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 6;
+const endsOf = (r: Road) => [r.points[0], r.points[r.points.length - 1]];
+
+/**
+ * Curves every side road. Where one road simply runs on into another (two ends meeting, no third),
+ * the two are curved as one line and cut apart again, so the corner between them bends too.
+ */
+function smoothRoads(roads: Road[]) {
+  const points = roads.map((r) => r.points);
+  const curved = new Set<number>();
+  const side = roads.map((_, i) => i).filter((i) => roads[i].name !== MAIN_ROAD_NAME);
+  const held = (but: number[]): XY[] =>
+    [BRIDGE_FOOT, ...roads.filter((_, i) => !but.includes(i)).flatMap(endsOf)];
+  for (const i of side) {
+    for (const end of endsOf(roads[i])) {
+      const others = side.filter((j) => j !== i && endsOf(roads[j]).some((p) => near(p, end)));
+      const [j] = others;
+      if (others.length !== 1 || j < i) continue;
+      // turn both so that the first ends, and the second starts, at the meeting place
+      const flipA = near(points[i][0], end);
+      const flipB = !near(points[j][0], end);
+      const a = flipA ? [...points[i]].reverse() : points[i];
+      const b = flipB ? [...points[j]].reverse() : points[j];
+      const line = roundCorners([...a, ...b.slice(1)], BEND, held([i, j]), JOIN_SLACK);
+      const gap = line.map(([x, y]) => Math.hypot(x - end[0], y - end[1]));
+      const cut = gap.indexOf(Math.min(...gap));
+      const [first, second] = [line.slice(0, cut + 1), line.slice(cut)];
+      points[i] = flipA ? first.reverse() : first;
+      points[j] = flipB ? second.reverse() : second;
+      curved.add(i).add(j);
+    }
+  }
+  for (const i of side) if (!curved.has(i)) points[i] = roundCorners(points[i], BEND, held([i]), JOIN_SLACK);
+  for (const i of side) {
+    for (const at of [0, points[i].length - 1]) points[i] = points[i].map((p, k) => (k === at ? landed(p, i) : p));
+  }
+  return roads.map((r, i) => ({ ...r, points: points[i] }));
+
+  /** A road end that stops a little short of another road, or runs a little past it, is put on its middle. */
+  function landed([u, v]: XY, own: number): XY {
+    let best = { d: Infinity, at: [u, v] as XY };
+    roads.forEach((o, j) => {
+      if (j === own) return;
+      for (let k = 1; k < points[j].length; k++) {
+        const { d, nx, ny } = fromSegment([u, v], points[j][k - 1], points[j][k]);
+        if (d < o.width / 2 + 10 && d < best.d) best = { d, at: [u - nx * d, v - ny * d] };
+      }
+    });
+    return best.at;
+  }
+}
+
+/** Edge of the pavement, from the middle of a road (scene.ts and detail.ts draw it this wide). */
+export const pavementEdge = (r: Road) => r.width / 2 + (r.name === MAIN_ROAD_NAME ? 5.5 : 7.7);
+/** Half of a house as the models draw it, roof included: east-west and north-south. */
+const roofHalf = (h: House) => (h.type === 'rowhouse' ? 7 : 12.5) * (h.id === 'h035' ? 1.35 : 1);
+const ROOF_DEPTH = 11;
+
+/**
+ * Moves every house whose walls or roof hang over a pavement straight back from that road, then
+ * eases apart any neighbours this pushed together. Drawn positions; houses that are clear stay put.
+ */
+function clearPavements(houses: House[], roads: Road[]) {
+  const start = new Map(houses.map((h) => [h, [h.u, h.v]]));
+  const moved = new Set<House>();
+  // each stretch with the box a house has to be in to be anywhere near it: most are not
+  const stretches = roads.flatMap((r) => r.points.slice(1).map((b, i) => {
+    const a = r.points[i];
+    const reach = pavementEdge(r) + 30;
+    return { a, b, edge: pavementEdge(r),
+      left: Math.min(a[0], b[0]) - reach, right: Math.max(a[0], b[0]) + reach,
+      top: Math.min(a[1], b[1]) - reach, bottom: Math.max(a[1], b[1]) + reach };
+  }));
+  /** Pushes houses off; says whether any had to move. */
+  const offPavements = () => {
+    let any = false;
+    for (const h of houses) {
+      for (const s of stretches) {
+        if (h.u < s.left || h.u > s.right || h.v < s.top || h.v > s.bottom) continue;
+        const { d, nx, ny } = fromSegment([h.u, h.v], s.a, s.b);
+        const push = s.edge + roofHalf(h) * Math.abs(nx) + ROOF_DEPTH * Math.abs(ny) - d;
+        if (push <= 0.3) continue;
+        [h.u, h.v] = [h.u + nx * push, h.v + ny * push];
+        moved.add(h);
+        any = true;
+      }
+    }
+    return any;
+  };
+  for (let pass = 0; pass < 60; pass++) {
+    let changed = offPavements();
+    for (const a of [...moved]) {
+      for (const b of houses) {
+        if (a === b) continue;
+        const [au, av] = start.get(a)!;
+        const [bu, bv] = start.get(b)!;
+        // as close as they already were is fine
+        const x = Math.min(halfWidth(a) + halfWidth(b), Math.abs(au - bu)) - Math.abs(a.u - b.u);
+        const y = Math.min(2 * HALF_DEPTH, Math.abs(av - bv)) - Math.abs(a.v - b.v);
+        const wide = halfWidth(a) + halfWidth(b) - Math.abs(a.u - b.u);
+        const deep = 2 * HALF_DEPTH - Math.abs(a.v - b.v);
+        if (wide <= 0 || deep <= 0 || (x <= 0.5 && y <= 0.5)) continue;
+        const sideways = x > 0.5 && (y <= 0.5 || x < y);
+        const push = (sideways ? x : y) / 2;
+        const s = (sideways ? a.u - b.u : a.v - b.v) < 0 ? -push : push;
+        if (sideways) [a.u, b.u] = [a.u + s, b.u - s];
+        else [a.v, b.v] = [a.v + s, b.v - s];
+        moved.add(b);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+  }
+  offPavements();
+}
+
 const riverRoad = (map: MapData) => map.roads.find((r) => r.points.length > 10 && r.points[0][1] < 300)!;
 
 /** Where a point of the spread-out map is drawn once the blocks between the sois are widened. */
@@ -194,8 +317,10 @@ export function arrange(source: MapData): MapData {
     h.v += NUDGE_V[h.id] ?? 0;
   }
   inset(houses.filter((h) => FRONT_ROW.includes(h.id)), ROW_INSET);
+  const smooth = smoothRoads(roads);
+  clearPavements(houses, smooth.map((r) => ({ ...r, points: drawn(r.points) })));
   // Back to map positions: the scene applies displayPoint itself.
   const undo = (v: number) => (v < ROAD_V ? ROAD_V - (ROAD_V - v) / NORTH_STRETCH : v);
   const landmarks = map.landmarks.map((l) => (l.type === 'banana' ? { ...l, ...BANANA } : l.type === 'sugarcane' ? { ...l, ...CANE } : l));
-  return { ...map, roads, landmarks, houses: houses.map((h) => ({ ...h, v: undo(h.v) })) };
+  return { ...map, roads: smooth, landmarks, houses: houses.map((h) => ({ ...h, v: undo(h.v) })) };
 }

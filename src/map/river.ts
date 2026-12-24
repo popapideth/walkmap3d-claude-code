@@ -1,6 +1,7 @@
 /** The river's drawn shape, in world units: the near bank is the map's line, the far bank runs beside it. */
 import { mapToWorld } from '../camera/math.ts';
 import { displayPoint } from './layout.ts';
+import { roundCorners } from './smooth.ts';
 
 type XY = [number, number];
 
@@ -9,7 +10,10 @@ export const RIVER_WIDTH = 21.6;
 /** Land left behind the far bank, for one line of trees. */
 export const TREE_STRIP = 6;
 
-export const nearBank = (river: XY[]) => river.map((p) => mapToWorld(...displayPoint(p)));
+export const nearBank = (river: XY[]) => roundCorners(river.map((p) => {
+  const { x, z } = mapToWorld(...displayPoint(p));
+  return [x, z] as XY;
+}), 12).map(([x, z]) => ({ x, z }));
 
 /** z of the near bank at x. Past the last points the bank carries on level. */
 export function bankZ(bank: { x: number; z: number }[], x: number) {

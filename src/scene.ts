@@ -3,6 +3,9 @@ import { LAND_END_Z, mapToWorld } from './camera/math.ts';
 import { arrange, arrangedPoint } from './map/arrange.ts';
 import { displayPoint } from './map/layout.ts';
 import { bankZ, nearBank, RIVER_WIDTH, TREE_STRIP } from './map/river.ts';
+import { castShadows, villageDetail } from './models/detail.ts';
+import { mergeByColour } from './models/merge.ts';
+import { ribbon } from './models/ribbon.ts';
 import { hasModel, styledHouses, villageModels } from './models/village.ts';
 import { MAIN_ROAD_NAME, type House, type HouseType, type Landmark, type MapData } from './map/types.ts';
 
@@ -151,18 +154,13 @@ function road(path: XY[], width: number, color: string, y: number) {
   const group = new THREE.Group();
   const material = mat(color);
   const pts = path.map(world);
-  pts.forEach((p, i) => {
-    const joint = new THREE.Mesh(new THREE.CircleGeometry(width / 2, 16).rotateX(-Math.PI / 2), material);
-    joint.position.set(p.x, y, p.z);
-    group.add(joint);
-    const q = pts[i + 1];
-    if (!q) return;
-    const len = Math.hypot(q.x - p.x, q.z - p.z);
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(len, width).rotateX(-Math.PI / 2), material);
-    strip.position.set((p.x + q.x) / 2, y, (p.z + q.z) / 2);
-    strip.rotation.y = -Math.atan2(q.z - p.z, q.x - p.x);
-    group.add(strip);
-  });
+  const strip = new THREE.Mesh(ribbon(pts.map((p) => [p.x, p.z]), -width / 2, width / 2, y), material);
+  group.add(strip);
+  for (const p of [pts[0], pts[pts.length - 1]]) {
+    const end = new THREE.Mesh(new THREE.CircleGeometry(width / 2, 16).rotateX(-Math.PI / 2), material);
+    end.position.set(p.x, y, p.z);
+    group.add(end);
+  }
   return group;
 }
 
@@ -341,5 +339,8 @@ export function buildScene(source: MapData) {
   const styled = styledHouses(source, map);
   scene.add(...houses(map.houses.filter((h) => !styled.has(h.id))), markers(map.houses), villageModels(map, styled, arrangedPoint(source)));
   for (const l of map.landmarks) if (!hasModel(l)) scene.add(landmark(l));
+  scene.add(villageDetail(map));
+  mergeByColour(scene);
+  castShadows(scene, sun);
   return scene;
 }

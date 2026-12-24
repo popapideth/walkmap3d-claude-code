@@ -10,7 +10,12 @@ const canvas = document.querySelector<HTMLCanvasElement>('#map')!;
 
 function createRenderer() {
   try {
-    return new THREE.WebGLRenderer({ canvas, antialias: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // Nothing in the village moves, so the shadows are worked out once.
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    return renderer;
   } catch {
     return null;
   }
@@ -66,7 +71,8 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   });
 
   const resize = () => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // a big screen has far more pixels to fill than a phone, so it is drawn a little less sharp
+    renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth > 1000 ? 1.25 : 2));
     renderer.setSize(innerWidth, innerHeight, false);
     if (atHome) {
       goal = null;

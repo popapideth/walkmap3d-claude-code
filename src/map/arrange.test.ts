@@ -29,8 +29,10 @@ describe('arrange', () => {
 
 describe('the top of the block between soi 7 and soi 8', () => {
   it('is closed by the river-side road', () => {
-    const road = out.roads.find((r) => r.points.length > 10 && r.name === '')!;
     const soi8 = out.roads.find((r) => r.name === 'ซอยเทศบาล 8')!;
+    // the river-side road is the unnamed one that reaches from the bridge corner to the top of soi 8
+    const road = out.roads.find((r) => r.name === '' && r.points.at(-1)![0] === soi8.points[0][0])!;
     expect(road.points.at(-1)).toEqual(soi8.points[0]);
+    expect(Math.min(...road.points.map(([u]) => u))).toBeLessThan(200);
   });
 });
