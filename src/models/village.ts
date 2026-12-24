@@ -223,6 +223,29 @@ const store = (accent: string): Design => ({
   ],
 });
 
+const REPAIR_SHOP = 'ร้านซ่อมรถ';
+
+/** A car standing front to back at [x, z], or side on with `turn`. */
+const car = (colour: string, x: number, z: number, turn = false) =>
+  [
+    box(0.9, 0.34, 1.6, colour, 0, 0.18), box(0.8, 0.32, 0.8, colour, 0, 0.52, -0.1),
+    box(0.82, 0.22, 0.6, '#3d5566', 0, 0.55, -0.1),
+    ...[-0.46, 0.46].flatMap((wx) => [-0.5, 0.5].map((wz) => box(0.14, 0.34, 0.34, '#2b2e33', wx, 0.02, wz))),
+  ].map((part) => part.rotateY(turn ? Math.PI / 2 : 0).translate(x, 0, z));
+
+/** A repair garage: an open bay with a car in it, a second car waiting beside, and spare tyres. */
+const garage: Design = {
+  walls: [box(3.2, 2.1, 0.2, W, 0, 0.05, -0.8), box(0.2, 2.1, 1.7, W, -1.5, 0.05), box(1.1, 2.1, 1.7, W, 1.05, 0.05)],
+  roof: [box(3.45, 0.2, 2.0, W, 0, 2.15), box(3.4, 0.62, 0.14, W, 0, 1.7, 0.86)],
+  trim: [
+    box(3.3, 0.08, 1.9, '#9aa0a8'), box(1.9, 1.65, 0.05, '#3d4450', -0.45, 0.1, -0.68),
+    ...car('#2f6fc4', -0.45, 0.65), ...car('#d9342b', 2.6, 0.1, true),
+    ...pane(1.05, 0.9, 0.86, 0.6, 0.5),
+    ...[0.08, 0.3, 0.52].map((y) =>
+      paint(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 12).translate(1.75, y, 1.05), '#2b2e33')),
+  ],
+};
+
 const rowUnit: Design = {
   walls: [box(1.3, 2.4, 1.7, W, 0, 0.05)],
   roof: [gable(1.36, 0.55, 1.9, W, 2.45)],
@@ -274,9 +297,11 @@ function homes(houses: House[]) {
   houses.forEach((house) => {
     const s = seed(house.id);
     const special = { house: null, shop, salon, clinic, rowhouse: rowUnit }[house.type];
-    const design = special ?? HOMES[s % HOMES.length];
-    const wall = house.type === 'salon' ? '#ffd9ec' : WALLS[(s >>> 3) % WALLS.length];
+    const repair = house.name === REPAIR_SHOP;
+    const design = repair ? garage : special ?? HOMES[s % HOMES.length];
+    const wall = repair ? '#dfe6ec' : house.type === 'salon' ? '#ffd9ec' : WALLS[(s >>> 3) % WALLS.length];
     const roof = house.marks.includes('village_head') ? '#f2b705'
+      : repair ? '#f2b705'
       : house.type === 'rowhouse' ? '#c4432f'
       : house.type === 'salon' ? '#c94f9c'
       : house.type === 'clinic' ? '#2e9d63'
@@ -335,8 +360,13 @@ function greenery(map: MapData, houses: House[], bank: Landmark, moved: (p: XY) 
     const [[u0, v0], [u1, v1]] = [river[i - 1], river[i]];
     return v0 + ((v1 - v0) * (u - u0)) / (u1 - u0);
   };
+  /** The garage keeps its forecourt, and the car beside it, clear. */
+  const yard = houses.filter((h) => h.name === REPAIR_SHOP).map((h) => {
+    const [u, v] = displayPoint([h.u, h.v]);
+    return { left: u - 20, right: u + 36, top: v - 10, bottom: v + 20 };
+  });
   /** Plants stand on grass only. `reach` is how far the plant spreads, `taken` what it stays off. */
-  const clear = ([u, v]: XY, room: number, reach: number, taken = [...NO_PLANTS, ...SCHOOL_PARTS, TEMPLE_GROUND, ...grove]) => {
+  const clear = ([u, v]: XY, room: number, reach: number, taken = [...NO_PLANTS, ...SCHOOL_PARTS, TEMPLE_GROUND, ...grove, ...yard]) => {
     if (v < shoreAt(u) + Math.min(14, room + 4)) return false;
     if (taken.some((a) => u > a.left - reach && u < a.right + reach && v > a.top - reach && v < a.bottom + reach)) return false;
     if (Math.abs(u - bankU) < 45 + room && Math.abs(v - bankV) < 32 + room) return false;
@@ -404,7 +434,7 @@ function greenery(map: MapData, houses: House[], bank: Landmark, moved: (p: XY) 
     // the big clumps may stand in the school yard, between its buildings
     // every other tree goes near the houses that have to show
     if (covers(p) || hides(p, 38, 65) || (nearOpen(p) && i % 2)) continue;
-    if (clear(p, 2, reach, [NO_PLANTS[0], ...SCHOOL_PARTS, ...grove]) && free(p, 17, 26)) {
+    if (clear(p, 2, reach, [NO_PLANTS[0], ...SCHOOL_PARTS, ...grove, ...yard]) && free(p, 17, 26)) {
       // there, one clump in four is enough
       if (thinned(p) && inThin++ % 4) continue;
       plant(trees, p, scale, noise(g[1], g[0]) * 0.9);
@@ -467,6 +497,13 @@ function nameSigns(houses: House[]) {
   const named = houses.filter((h) => h.name).sort((a, b) => a.u - b.u);
   let last = { u: -999, v: -999, y: 0 };
   return named.map((h) => {
+    // the garage carries its name on its front, not on a board in the air
+    if (h.name === REPAIR_SHOP) {
+      const board = sign(h.name, 3.3, 0.85, '#b35a1f');
+      const at = world(h.u, h.v);
+      board.position.set(at.x, 1.9, at.z + 1.08); // just in front of the roof edge, so it covers none of the name
+      return board;
+    }
     const near = h.u - last.u < 60 && Math.abs(h.v - last.v) < 30;
     last = { u: h.u, v: h.v, y: near && last.y === 3.6 ? 5 : 3.6 };
     const plate = sign(h.name!, 2 + h.name!.length * 0.42, 1.2, '#b35a1f');
@@ -506,8 +543,12 @@ function bridgeModel(l: Landmark, river: XY[]) {
   span.position.set(start.x, 0, start.z);
   span.rotation.y = -lean;
   span.scale.set(0.4, 0.4, 1); // narrower and lower, to suit the river
-  const name = sign(l.name, 13, 2, '#8a5a34');
-  name.position.set(start.x + 8, 3, start.z + 1);
+  // across the head of the bridge, centred on the deck: the user's choice
+  const name = sign(l.name, 17, 2.6, '#8a5a34');
+  name.position.set(start.x + 2 * Math.tan(lean) + 2.3, 2.6, start.z - 2); // 2.3: the deck as the camera sees it behind the board
+  // drawn over the trees beside the road, so none of the name is hidden
+  name.material.depthTest = false;
+  name.renderOrder = 1;
   group.add(span, name);
   return group;
 }
