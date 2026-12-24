@@ -99,6 +99,8 @@ function inset(row: House[], by: number) {
 }
 
 export const halfWidth = (h: House) => (h.type === 'rowhouse' ? 7 : 12.5);
+/** Shophouse units stand this far apart, wall against wall. */
+export const UNIT_WIDTH = 14;
 export const HALF_DEPTH = 10.5;
 
 /** Distance from a point to a segment, and the unit direction from the segment to the point. */
@@ -217,6 +219,22 @@ export const pavementEdge = (r: Road) => r.width / 2 + (r.name === MAIN_ROAD_NAM
 const roofHalf = (h: House) => (h.type === 'rowhouse' ? 7 : 12.5) * (h.id === 'h035' ? 1.35 : 1);
 const ROOF_DEPTH = 11;
 
+/** Draws each block of shophouses as one straight row, every unit touching the next. */
+function joinRows(houses: House[]) {
+  const units = houses.filter((h) => h.type === 'rowhouse').sort((a, b) => a.u - b.u);
+  const rows: House[][] = [];
+  for (const unit of units) {
+    const row = rows.find((r) => unit.u - r.at(-1)!.u < 30 && Math.abs(unit.v - r.at(-1)!.v) < 30);
+    if (row) row.push(unit);
+    else rows.push([unit]);
+  }
+  for (const row of rows) {
+    const mean = (key: 'u' | 'v') => row.reduce((sum, h) => sum + h[key], 0) / row.length;
+    const [u, v] = [mean('u'), mean('v')];
+    row.forEach((h, i) => Object.assign(h, { u: u + (i - (row.length - 1) / 2) * UNIT_WIDTH, v }));
+  }
+}
+
 /**
  * Moves every house whose walls or roof hang over a pavement straight back from that road, then
  * eases apart any neighbours this pushed together. Drawn positions; houses that are clear stay put.
@@ -329,6 +347,7 @@ export function arrange(source: MapData): MapData {
   inset(houses.filter((h) => FRONT_ROW.includes(h.id)), ROW_INSET);
   const smooth = smoothRoads(roads);
   clearPavements(houses, smooth.map((r) => ({ ...r, points: drawn(r.points) })));
+  joinRows(houses);
   // Back to map positions: the scene applies displayPoint itself.
   const undo = (v: number) => (v < ROAD_V ? ROAD_V - (ROAD_V - v) / NORTH_STRETCH : v);
   const landmarks = map.landmarks.map((l) => (l.type === 'banana' ? { ...l, ...BANANA } : l.type === 'sugarcane' ? { ...l, ...CANE } : l));
