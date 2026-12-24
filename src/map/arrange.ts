@@ -2,7 +2,7 @@
  * The drawn layout above the main road: blocks between sois are widened, then houses are moved off
  * the roads and apart from each other. map.json itself is not changed.
  */
-import { displayPoint, NORTH_STRETCH, ROAD_V, spreadEast } from './layout.ts';
+import { displayPoint, NORTH_STRETCH, placePoint, ROAD_V, spreadEast } from './layout.ts';
 import { MAIN_ROAD_NAME, type House, type MapData, type Road } from './types.ts';
 
 type XY = [number, number];
@@ -53,9 +53,19 @@ const NUDGE: Record<string, number> = { h148: 10, h126: -15,
   // The block by the banana grove, spread east up to its straightened road.
   h223: 18, h224: 24, h225: 27, h265: 33, h266: 36, h299: -1, h300: -1, h309: 42, h310: 43, h303: 0,
   // Beside the cane field.
-  h336: -4, h351: -4, h352: -8, h353: -8, h354: -8 };
+  h336: -4, h351: -4, h352: -8, h353: -8, h354: -8,
+  // 43, 71, 43/4, 43/2 and 43/1, a little further from the soi.
+  h057: 5, h058: 5, h060: 5, h065: 5, h066: 5,
+  // 91, a little to the left so the house in front hides less of it.
+  h236: -5,
+  // 204/1, to the left so 19 does not hide it.
+  h094: -16 };
 /** The same, positive = south: 535, 14/3, 221, 91/2 and its neighbour, 21/2. */
-const NUDGE_V: Record<string, number> = { h333: -8, h346: -8, h347: -8, h326: 8, h327: 8, h345: 8, h035: 3 };
+const NUDGE_V: Record<string, number> = { h333: -8, h346: -8, h347: -8, h326: 8, h327: 8, h345: 8, h035: 3,
+  // 91 and 6/4, up towards 23.
+  h236: -10, h240: -10,
+  // 19, 17/1 and 35, up and evenly spaced.
+  h096: -14, h097: -9, h101: -5 };
 /** The cane field is drawn smaller, inside the roads around it. */
 const CANE = { u: 1846, v: 1346, w: 268, h: 122 };
 
@@ -132,19 +142,32 @@ function settle(houses: House[], roads: Road[], bank: XY[]) {
   offRoads();
 }
 
-export function arrange(source: MapData): MapData {
-  const map = spreadEast(source);
+const riverRoad = (map: MapData) => map.roads.find((r) => r.points.length > 10 && r.points[0][1] < 300)!;
+
+/** Where a point of the spread-out map is drawn once the blocks between the sois are widened. */
+function placer(map: MapData) {
   const move = widen(map.roads);
-  const river = map.roads.find((r) => r.points.length > 10 && r.points[0][1] < 300)!;
-  const riverLine = river.points;
+  const riverLine = riverRoad(map).points;
   /** After moving east, keep the same place between the river-side road and the main road. */
-  const place = (p: XY): XY => {
+  return (p: XY): XY => {
     const [u, v] = move(p);
     if (u === p[0] || v >= ROAD_V) return [u, v];
     const top = along(riverLine, p[0]);
     if (v <= top) return [u, v + along(riverLine, u) - top];
     return [u, v + (along(riverLine, u) - top) * ((ROAD_V - v) / (ROAD_V - top))];
   };
+}
+
+/** The same move for anything else drawn from a place on map.json, such as a tree. */
+export function arrangedPoint(source: MapData) {
+  const place = placer(spreadEast(source));
+  return (p: XY): XY => place(placePoint(p));
+}
+
+export function arrange(source: MapData): MapData {
+  const map = spreadEast(source);
+  const river = riverRoad(map);
+  const place = placer(map);
   const roads = map.roads.map((r) => {
     if (r.name === MAIN_ROAD_NAME) return r;
     const [start] = r.points;

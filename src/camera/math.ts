@@ -15,21 +15,27 @@ export type State = { t: number; x: number; z: number };
 export type Ndc = { nx: number; ny: number };
 
 export const DEFAULTS: Params = {
-  fov0: 45, fov1: 12, pitch0: 32, pitch1: 25, viewH0: 76, viewH1: 23, lift: 0.07,
+  fov0: 45, fov1: 12, pitch0: 32, pitch1: 25, viewH0: 76, viewH1: 23, lift: 0.12,
 };
 
 /** Map image is treated as 2000 x 1414 px; 10 px = 1 world unit. */
 export const mapToWorld = (u: number, v: number) => ({ x: (u - 1000) * 0.1, z: (v - 707) * 0.1 });
 export const BOUNDS = { x: 100, z: 70 };
-/** The land stops here, past the river, so a strip of sky shows without a wide empty plain. */
-export const LAND_EDGE_Z = -135;
-const SCHOOL_X = -47;
+/** No land is drawn beyond this: the furthest point of the far bank and its trees. */
+export const LAND_EDGE_Z = -118;
+/** The near end of the land, just past the last road. The view never goes below it. */
+export const LAND_END_Z = 73;
+const SCHOOL_X = -37;
 /** About where the far bank of the river is: nothing to see beyond it. */
-const FAR_BANK_Z = -100;
+const FAR_BANK_Z = -90;
 /** How far past the village the view may be dragged, as a fraction of what is on screen. */
-const SLACK = { top: 0.2, right: 0.15, bottom: 0.1 };
-/** Looks a little south of the map centre, so there is no empty ground beyond the river. */
-const HOME_Z = 12;
+const SLACK = { top: 0.2, right: 0.15 };
+/** The opening view, fitted to the picture the user chose: a little closer than the whole village. */
+const HOME = { t: 0.27, x: -11.6, z: 15 };
+/** Tall screens (phones) open a little further out: the user's choice. */
+const HOME_T_TALL = 0.15;
+/** The furthest house to the north (right of screen). A narrow screen stops just past it. */
+const EAST_HOUSE = 106;
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -71,15 +77,19 @@ const onMap = (g: { x: number; z: number } | null): g is { x: number; z: number 
 
 /**
  * Keeps the screen on the village: the more of it is visible, the less the view can move.
- * The z numbers are how far the screen reaches above and below the target, per unit of view height.
+ * 1.12 is how far the screen reaches above the target, per unit of view height.
  */
 export function clampState(s: State, p: Params, aspect: number): State {
   const t = clamp(s.t, 0, 1);
   const viewH = Math.exp(lerp(Math.log(p.viewH0), Math.log(p.viewH1), t));
   const x = Math.max(0, BOUNDS.x - (viewH * aspect) / 2);
-  const right = x + SLACK.right * viewH * aspect;
-  const zMin = Math.min(HOME_Z, FAR_BANK_Z + viewH * 1.12) - SLACK.top * viewH;
-  const zMax = Math.max(HOME_Z, BOUNDS.z + 3 - viewH * 0.61) + SLACK.bottom * viewH;
+  // On a phone the village is wider far away than BOUNDS: go by the last house, plus a little ground.
+  const half = (viewH * aspect) / 2;
+  const right = aspect < 1 ? EAST_HOUSE + 1.5 - half : x + SLACK.right * viewH * aspect;
+  const zMin = Math.min(HOME.z, FAR_BANK_Z + viewH * 1.12) - SLACK.top * viewH;
+  // Down to where the bottom of the screen meets the end of the land, and no further.
+  const reach = screenToGround({ t, x: 0, z: 0 }, p, 0, -1, aspect)!.z;
+  const zMax = Math.max(HOME.z, LAND_END_Z - reach);
   return { t, x: clamp(s.x, -x, right), z: clamp(s.z, zMin, zMax) };
 }
 
@@ -106,8 +116,9 @@ export function panBy(s: State, p: Params, from: Ndc, to: Ndc, aspect: number): 
   return clampState({ t: s.t, x: s.x + a.x - b.x, z: s.z + a.z - b.z }, p, aspect);
 }
 
-/** Opening view: the whole village on wide screens, the school in the middle on tall ones. */
-export const homeState = (aspect: number): State => ({ t: 0, x: aspect >= 1 ? 0 : SCHOOL_X, z: HOME_Z });
+/** Opening view: the school and the middle of the village on wide screens, the school on tall ones. */
+export const homeState = (aspect: number): State =>
+  aspect >= 1 ? { ...HOME } : { ...HOME, t: HOME_T_TALL, x: SCHOOL_X };
 
 /** Wheel event to a change in t. Positive = zoom in. */
 export function wheelDelta(deltaY: number, deltaMode: number, ctrlKey: boolean): number {

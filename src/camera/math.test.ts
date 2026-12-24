@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULTS as P, LAND_EDGE_Z, clampState, homeState, mapToWorld, panBy, pose, screenToGround, wheelDelta, zoomAt } from './math.ts';
+import { DEFAULTS as P, LAND_EDGE_Z, LAND_END_Z, clampState, homeState, mapToWorld, panBy, pose, screenToGround, wheelDelta, zoomAt } from './math.ts';
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const S = { t: 0, x: 0, z: 26 };
@@ -45,9 +45,9 @@ describe('opening view', () => {
   it('is close enough that no sky shows: the top of the screen is still land', () => {
     expect(groundAtRow(0.02).z).toBeGreaterThan(LAND_EDGE_Z);
   });
-  it('gives the village most of the screen', () => {
-    expect(groundAtRow(0.25).z).toBeLessThan(-20); // river bank near the top
-    expect(groundAtRow(1).z).toBeGreaterThan(55); // the user's closer view: the lowest houses need a drag
+  it('frames the school and the middle of the village, as in the picture the user chose', () => {
+    expect(groundAtRow(0.2).z).toBeLessThan(-9); // main road about a quarter of the way down
+    expect(groundAtRow(0.89).z).toBeGreaterThan(45); // bottom road near the lower edge
   });
 });
 
@@ -87,13 +87,16 @@ describe('panBy', () => {
 
 describe('limits and home', () => {
   const clamp = (t: number, x: number, z: number, aspect = 16 / 9) => clampState({ t, x, z }, P, aspect);
-  it('allows some slack at the top, less on the right and bottom, none on the left', () => {
+  it('allows some slack at the top, less on the right, none on the left', () => {
     const view = P.viewH0;
     const tight = 100 - (view * (16 / 9)) / 2;
     expect(clamp(0, -500, 0).x).toBeCloseTo(-tight);
     expect(clamp(0, 500, 0).x).toBeCloseTo(tight + 0.15 * view * (16 / 9));
-    expect(clamp(0, 0, -500).z).toBeCloseTo(Math.min(12, -100 + view * 1.12) - 0.2 * view);
-    expect(clamp(0, 0, 500).z).toBeCloseTo(Math.max(12, 73 - view * 0.61) + 0.1 * view);
+    expect(clamp(0, 0, -500).z).toBeCloseTo(Math.min(12, -90 + view * 1.12) - 0.2 * view);
+  });
+  it('never shows anything past the near end of the land', () => {
+    for (const t of [0, 0.25, 0.5, 0.75, 1])
+      expect(screenToGround(clamp(t, 0, 500), P, 0, -1, 16 / 9)!.z).toBeCloseTo(LAND_END_Z);
   });
   it('pans far enough up close to reach the edges of the map', () => {
     const c = clamp(3, 500, 500);
@@ -102,15 +105,20 @@ describe('limits and home', () => {
     expect(c.z).toBeGreaterThan(50);
     expect(clamp(1, 0, -500).z).toBeLessThan(-60);
   });
-  it('still pans sideways across the village on a tall screen', () => {
-    expect(clamp(0, 500, 12, 0.46).x).toBeGreaterThan(70);
+  it('stops a tall screen just past the furthest house, at any zoom', () => {
+    for (const t of [0, 0.15, 0.5, 1]) {
+      const c = clamp(t, 500, -30, 0.46);
+      const half = (Math.exp(Math.log(P.viewH0) + (Math.log(P.viewH1) - Math.log(P.viewH0)) * t) * 0.46) / 2;
+      expect(c.x + half - 106).toBeGreaterThan(1); // the house is wholly on screen
+      expect(c.x + half - 106).toBeLessThan(3); // and not much ground beyond it
+    }
   });
   it('never clamps the opening view', () => {
     for (const a of [0.46, 1, 1.33, 1.78, 2.2]) expect(clampState(homeState(a), P, a)).toEqual(homeState(a));
   });
-  it('centres the map on wide screens and the school on tall ones', () => {
-    expect(homeState(1.6)).toEqual({ t: 0, x: 0, z: 12 });
-    expect(homeState(0.46)).toEqual({ t: 0, x: -47, z: 12 });
+  it('opens a little closer in, on the school on tall screens', () => {
+    expect(homeState(1.6)).toEqual({ t: 0.27, x: -11.6, z: 15 });
+    expect(homeState(0.46)).toEqual({ t: 0.15, x: -37, z: 15 });
   });
   it('maps image pixels to the ground', () => {
     expect(mapToWorld(1000, 707)).toEqual({ x: 0, z: 0 });
@@ -132,6 +140,6 @@ describe('wheelDelta', () => {
 
 describe('defaults', () => {
   it('uses the values the user chose', () => {
-    expect(P).toEqual({ fov0: 45, fov1: 12, pitch0: 32, pitch1: 25, viewH0: 76, viewH1: 23, lift: 0.07 });
+    expect(P).toEqual({ fov0: 45, fov1: 12, pitch0: 32, pitch1: 25, viewH0: 76, viewH1: 23, lift: 0.12 });
   });
 });
