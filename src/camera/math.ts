@@ -27,7 +27,7 @@ const SCHOOL_X = -47;
 /** About where the far bank of the river is: nothing to see beyond it. */
 const FAR_BANK_Z = -100;
 /** How far past the village the view may be dragged, as a fraction of what is on screen. */
-const SLACK = { top: 0.2, right: 0.1, bottom: 0.1 };
+const SLACK = { top: 0.2, right: 0.15, bottom: 0.1 };
 /** Looks a little south of the map centre, so there is no empty ground beyond the river. */
 const HOME_Z = 12;
 

@@ -91,7 +91,7 @@ describe('limits and home', () => {
     const view = P.viewH0;
     const tight = 100 - (view * (16 / 9)) / 2;
     expect(clamp(0, -500, 0).x).toBeCloseTo(-tight);
-    expect(clamp(0, 500, 0).x).toBeCloseTo(tight + 0.1 * view * (16 / 9));
+    expect(clamp(0, 500, 0).x).toBeCloseTo(tight + 0.15 * view * (16 / 9));
     expect(clamp(0, 0, -500).z).toBeCloseTo(Math.min(12, -100 + view * 1.12) - 0.2 * view);
     expect(clamp(0, 0, 500).z).toBeCloseTo(Math.max(12, 73 - view * 0.61) + 0.1 * view);
   });
