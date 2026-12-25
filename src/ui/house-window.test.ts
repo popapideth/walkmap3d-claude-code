@@ -53,7 +53,7 @@ describe('windowText', () => {
   it('says what the place is, in the words of the symbol key', () => {
     const kinds = (type: string, marks: string[]) =>
       windowText({ ...house, type, marks } as Anchor, data([]), 1).kinds.map((k) => [k.icon, k.label]);
-    expect(kinds('house', [])).toEqual([['house', 'บ้าน']]);
+    expect(kinds('house', [])).toEqual([]); // an ordinary home needs no saying
     expect(kinds('shop', [])).toEqual([['shop', 'ร้านค้า']]);
     expect(kinds('salon', [])).toEqual([['salon', 'ร้านเสริมสวย']]);
     expect(kinds('house', ['volunteer'])).toEqual([['volunteer', 'บ้าน อสม.']]);

@@ -23,9 +23,9 @@ const memberText = (m: Member) => ({
   ],
 });
 
-/** What the place is, as the symbol key names it. A home with a mark is named by the mark. */
+/** What the place is, as the symbol key names it. An ordinary home is not named, only its marks. */
 function kindsOf({ type, marks }: Anchor) {
-  const names: IconName[] = type === 'house' && marks.length ? [...marks] : [...marks, type];
+  const names: IconName[] = type === 'house' ? [...marks] : [...marks, type];
   return names.map((name) => ({ icon: name, label: LEGEND.find(([i]) => i === name)![1] }));
 }
 
@@ -86,7 +86,7 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
     const body = el('div', 'body');
     const kinds = el('div', 'kinds');
     kinds.append(...text.kinds.map((k) => row('kind', k.icon, k.label)));
-    body.append(kinds, ...text.notes.map((n) => el('p', 'note', n)), el('p', 'badge', 'ข้อมูลสมมติ'));
+    body.append(...(text.kinds.length ? [kinds] : []), ...text.notes.map((n) => el('p', 'note', n)), el('p', 'badge', 'ข้อมูลสมมติ'));
 
     const say = el('p', 'note');
     const later = () => (say.textContent = 'ยังใช้ไม่ได้ จะทำในเฟส 5');
