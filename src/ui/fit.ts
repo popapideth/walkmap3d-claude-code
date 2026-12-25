@@ -12,13 +12,13 @@ export function houseView(a: Anchor, p: Params, width: number, height: number, t
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
 
-/** What lies over the map while several houses are listed, down to `listBottom`. */
-export function coveredBy(width: number, height: number, listBottom: number): Rect[] {
+/** What lies over the map while several houses are listed, down to `listBottom` and `under` px up from the bottom. */
+export function coveredBy(width: number, height: number, listBottom: number, under = 60): Rect[] {
   if (width <= NARROW) {
     return [
       { left: 0, top: 0, right: width, bottom: listBottom }, // name and list
       { left: width - 80, top: 0, right: width, bottom: 220 }, // compass and buttons
-      { left: 0, top: height - 60, right: width, bottom: height }, // roof count
+      { left: 0, top: height - under, right: width, bottom: height }, // roof count, or a list
     ];
   }
   return [

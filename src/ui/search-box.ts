@@ -57,6 +57,15 @@ export function nextStep(q: string, hits: Hit[], entered: boolean) {
 /** Opening a house the search did not find means the user has moved on: its lights go out. */
 export const dropsSearch = (found: string[], chosen: string) => found.length > 0 && !found.includes(chosen);
 
+/** Two ways of listing several houses on a phone, on trial side by side: the user will pick one. */
+export type ListStyle = 'bar' | 'sheet' | null;
+export const listStyle = (path: string): ListStyle => {
+  const at = path.replace(/\/$/, '');
+  return at === '/a' ? 'bar' : at === '/b' ? 'sheet' : null;
+};
+/** Height the list takes at the bottom of the screen; ui.css draws it this tall. */
+export const listCovers = (style: 'bar' | 'sheet', height: number) => (style === 'bar' ? 64 : Math.round(height * 0.42));
+
 type Handlers = {
   /** A new search is showing its results: the house window belongs to an older one. */
   dismiss(): void;
@@ -69,7 +78,8 @@ type Handlers = {
   clear(): void;
 };
 
-export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<Hit[]>, on: Handlers) {
+export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<Hit[]>, on: Handlers, style: ListStyle = null) {
+  if (style) document.body.dataset.list = style;
   const form = el('form', 'search');
   const input = el('input');
   input.type = 'search';
@@ -105,6 +115,7 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
   let timer = 0;
 
   const message = (text: string) => {
+    results.className = 'results';
     results.replaceChildren(el('p', '', text));
     results.hidden = false;
     on.found([]);
@@ -140,9 +151,24 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     const head = el('p', '', `พบ ${hits.length} หลัง`);
     // counts of matching people come from the made-up households
     if (hits.some((h) => h.note.startsWith('ตรง '))) head.append(el('span', 'badge', 'ข้อมูลสมมติ'));
+    const many = hits.length > 1;
+    results.className = many ? 'results many' : 'results';
+    const low = many && style !== null && innerWidth <= NARROW;
+    if (low && style === 'bar') {
+      // only the count shows until it is tapped
+      results.classList.add('folded');
+      const fold = el('button', 'fold', `พบ ${hits.length} หลัง`);
+      fold.type = 'button';
+      fold.setAttribute('aria-expanded', 'false');
+      fold.addEventListener('click', () => {
+        fold.setAttribute('aria-expanded', String(!results.classList.toggle('folded')));
+      });
+      head.firstChild!.replaceWith(fold);
+    }
     results.replaceChildren(head, list);
     results.hidden = false;
-    if (hits.length > 1) on.several(hits.map((h) => h.houseId), results.getBoundingClientRect().bottom);
+    // a list at the bottom leaves only the box itself over the top of the map
+    if (many) on.several(hits.map((h) => h.houseId), (low ? input : results).getBoundingClientRect().bottom);
     // chosen at once, but the list is filled so that coming back to the box shows this search
     if (step.kind === 'choose') choose(step.id);
   };

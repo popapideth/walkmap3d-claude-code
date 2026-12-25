@@ -230,3 +230,30 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
     top: 50%; right: auto; left: var(--beside, auto); translate: 0 -50%; max-height: calc(100% - 152px);
   }
 }
+
+/*
+ * On trial for phones, at /a and /b: several results listed at the bottom, either folded to their
+ * count (bar) or as a sheet. Only once the keyboard is away, or they would lie behind it.
+ */
+@media (max-width: 700px) {
+  body[data-list] #left:has(.results.many:not([hidden])) { z-index: 5; }
+  body[data-list] .search input:not(:focus) ~ .results.many {
+    position: fixed; top: auto; bottom: 0; left: 0; right: 0; max-height: 42%;
+    border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom);
+  }
+  body[data-list='sheet'] .search input:not(:focus) ~ .results.many { height: 42%; }
+  body[data-list='sheet'] .results.many > p { position: sticky; top: 0; background: #fff; }
+  body[data-list='bar'] .results.folded ul { display: none; }
+  body[data-list='bar'] .results.many > p { position: sticky; top: 0; display: flex; align-items: center; padding: 10px; background: #fff; }
+  body[data-list='bar'] .results button.fold {
+    justify-content: center; border: 0; border-radius: 10px; background: #e3f0fd; font-weight: 700;
+  }
+  .results button.fold::after { content: '▲ ดูรายชื่อ'; margin-left: 8px; color: #1769c2; }
+  .results:not(.folded) button.fold::after { content: '▼ พับ'; }
+  /* the arrows stand on top of the list */
+  body[data-list='bar']:has(.results.many:not([hidden])) .off-screen { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  body[data-list='sheet']:has(.results.many:not([hidden])) .off-screen,
+  body[data-list='bar']:has(.results.many:not([hidden]):not(.folded)) .off-screen { bottom: calc(42% + 8px); }
+  /* the developer's camera panel would sit on the arrows while the two lists are compared */
+  body[data-list]:has(.results.many:not([hidden])) #dev { display: none; }
+}

@@ -5,7 +5,7 @@ import { arrange } from '../map/arrange.ts';
 import type { MapData } from '../map/types.ts';
 import { houseView } from './fit.ts';
 import { flyTo, houseAnchors, screenBox } from './anchors.ts';
-import { CARD, cardLeft, dropsSearch, focusFor, nextStep, selectZoom } from './search-box.ts';
+import { CARD, cardLeft, dropsSearch, focusFor, listStyle, listCovers, nextStep, selectZoom } from './search-box.ts';
 
 const anchors = houseAnchors(arrange(data as unknown as MapData));
 
@@ -80,5 +80,17 @@ describe('dropsSearch', () => {
   it('keeps it for one of the found houses, so its namesake stays lit', () => {
     expect(dropsSearch(['a', 'b'], 'b')).toBe(false);
     expect(dropsSearch([], 'b')).toBe(false);
+  });
+});
+
+describe('two lists on trial for phones', () => {
+  it('picks one by the address, and leaves the usual address alone', () => {
+    expect(listStyle('/a')).toBe('bar');
+    expect(listStyle('/b/')).toBe('sheet');
+    expect(listStyle('/')).toBeNull();
+  });
+  it('knows how much of the bottom of the screen each covers', () => {
+    expect(listCovers('bar', 812)).toBe(64);
+    expect(listCovers('sheet', 812)).toBe(341); // 42%, as in ui.css
   });
 });
