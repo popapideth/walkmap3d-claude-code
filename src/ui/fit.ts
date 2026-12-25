@@ -1,13 +1,13 @@
 /** Which view shows a chosen house, or all the houses a search found. */
 import { BOUNDS, clampState, onLand, project, screenToGround, type Ndc, type Params, type State } from '../camera/math.ts';
 import { flyTo, type Anchor } from './anchors.ts';
-import { ABOVE_SHEET, focusFor, isPhone, NARROW, selectZoom } from './search-box.ts';
+import { ABOVE_SHEET, focusFor, groupZoom, isPhone, NARROW, selectZoom } from './search-box.ts';
 
 /** The chosen house in the middle of what its window leaves free, without showing the end of the land. */
-export function houseView(a: Anchor, p: Params, width: number, height: number): State {
+export function houseView(a: Anchor, p: Params, width: number, height: number, t = selectZoom(width, height)): State {
   // On a narrow screen the land may end behind the window. 20 px lower: its corners are round.
   const bottom = width <= NARROW ? 1 - 2 * (ABOVE_SHEET + 20 / height) : -1;
-  return onLand(flyTo(a, p, width / height, focusFor(width, height), selectZoom(width, height)), p, width / height, bottom);
+  return onLand(flyTo(a, p, width / height, focusFor(width, height), t), p, width / height, bottom);
 }
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
@@ -43,7 +43,7 @@ function inVillage(s: State, p: Params, width: number, height: number): State {
 }
 
 /** The closest view with none of these houses covered or off the screen. null = too far apart for this screen. */
-export function fitView(houses: Anchor[], p: Params, width: number, height: number, covers: Rect[], closest = selectZoom(width, height), anywhere = false): State | null {
+export function fitView(houses: Anchor[], p: Params, width: number, height: number, covers: Rect[], closest = groupZoom(width, height), anywhere = false): State | null {
   const hold = (s: State) => (anywhere ? s : inVillage(s, p, width, height));
   const aspect = width / height;
   // On a narrow screen the list covers the top, so the river's far side may lie behind it.
@@ -103,7 +103,7 @@ export function fitView(houses: Anchor[], p: Params, width: number, height: numb
 export function groupView(houses: Anchor[], p: Params, width: number, height: number, covers: Rect[]): State {
   const all = fitView(houses, p, width, height, covers);
   if (all) return all;
-  const last = selectZoom(width, height);
+  const last = groupZoom(width, height);
   const one = (a: Anchor, anywhere: boolean) => {
     for (let t = 0; t < last; t += 0.1) {
       const s = fitView([a], p, width, height, covers, t, anywhere);
@@ -116,7 +116,7 @@ export function groupView(houses: Anchor[], p: Params, width: number, height: nu
     const s = one(a, false);
     if (s) return s;
   }
-  return (isPhone(width, height) ? null : one(houses[0], true)) ?? houseView(houses[0], p, width, height);
+  return (isPhone(width, height) ? null : one(houses[0], true)) ?? houseView(houses[0], p, width, height, groupZoom(width, height));
 }
 
 export type Side = 'left' | 'up' | 'down' | 'right';

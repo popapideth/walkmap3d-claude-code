@@ -22,8 +22,11 @@ export function focusFor(width: number, height: number): Ndc {
 /** A phone, upright or on its side. */
 export const isPhone = (width: number, height: number) => width <= NARROW || height < 500;
 
-/** How close a chosen house is shown: the user's choice, one for phones and one for computers. */
-export const selectZoom = (width: number, height: number) => (isPhone(width, height) ? 0.65 : 0.7);
+/** How close a chosen house is shown: the user's choice, as close as the map goes. */
+export const selectZoom = (_width: number, _height: number) => 1;
+
+/** The closest that several found houses are shown together. */
+export const groupZoom = (width: number, height: number) => (isPhone(width, height) ? 0.65 : 0.7);
 
 /**
  * What to do with what was found. A single match is only gone to when asked for with Enter: "1" is

@@ -96,7 +96,7 @@ describe('fitView', () => {
       }
     }
   });
-  it('goes no closer than a single house is shown', () => {
+  it('goes no closer than 0.7 on a computer', () => {
     expect(fitView(no('355'), P, 1440, 900, coveredBy(1440, 900, 200))!.t).toBeLessThanOrEqual(0.7);
   });
   it('says so when they are too far apart for the screen', () => {
