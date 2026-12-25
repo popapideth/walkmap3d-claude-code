@@ -72,15 +72,15 @@ describe('windowText', () => {
     const text = windowText(house, data([member]), 1);
     expect(text.count).toBe(1);
     expect(text.members).toEqual([{
-      heading: 'คนที่ 1', icon: 'man',
-      lines: ['นายตัวอย่าง สมมติหนึ่ง', 'อายุ 40 ปี', 'เพศ ชาย', 'โรคประจำตัว: ไม่มี'],
+      heading: 'คนที่ 1 : นายตัวอย่าง สมมติหนึ่ง', icon: 'man',
+      lines: ['อายุ : 40 ปี  |  เพศ : ชาย', 'โรคประจำตัว : ไม่มี'],
     }]);
   });
   it('writes a disability, and unknown age and sex', () => {
     const m = { ...member, sex: null, age: null, chronic_disease: 'หอบหืด', disability: 'ทางการได้ยิน' };
     expect(windowText(house, data([m]), 1).members[0]).toEqual({
-      heading: 'คนที่ 1', icon: 'person',
-      lines: ['นายตัวอย่าง สมมติหนึ่ง', 'อายุ ไม่ระบุ', 'เพศ ไม่ระบุ', 'โรคประจำตัว: หอบหืด', 'ความพิการ: ทางการได้ยิน'],
+      heading: 'คนที่ 1 : นายตัวอย่าง สมมติหนึ่ง', icon: 'unknown',
+      lines: ['อายุ : ไม่ระบุ  |  เพศ : ไม่ระบุ', 'โรคประจำตัว : หอบหืด', 'ความพิการ : ทางการได้ยิน'],
     });
   });
   it('says an empty household has no data yet', () => {

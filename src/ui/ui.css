@@ -18,33 +18,62 @@
   z-index: 4; /* over the house count and the buttons' column */
   position: fixed; top: calc(16px + env(safe-area-inset-top)); right: calc(92px + env(safe-area-inset-right));
   width: 320px; max-height: calc(100% - 32px); overflow: auto; overscroll-behavior: contain;
-  border-radius: 14px; background: #fff; box-shadow: 0 4px 20px #0004; font-size: 15px; line-height: 1.5;
+  border-radius: 24px; background: #fff; box-shadow: 0 4px 20px #0004; color: #16325c; font-size: 15px; line-height: 1.5;
 }
 .house-window .head {
-  position: sticky; top: 0; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px;
-  border-bottom: 2px solid #1769c2; background: #e8f3fd; font-size: 19px; font-weight: 700;
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 4px; padding: 10px 6px 6px 16px; background: #fff;
 }
-.house-window .head .icon { width: 34px; height: 34px; }
-.house-window .head span { flex: 1; }
-.house-window .close { width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; font-size: 18px; cursor: pointer; }
-.house-window .body { margin: 0; padding: 10px 14px 14px; }
+.house-window .name {
+  flex: 1; display: flex; justify-content: center; align-items: center; gap: 10px; padding: 6px 12px;
+  border-radius: 99px; background: #e3f0fd; font-size: 20px; font-weight: 700;
+}
+.house-window .name .icon { width: 34px; height: 34px; }
+.house-window .close {
+  align-self: flex-start; width: 40px; height: 40px; border: 0; border-radius: 99px; background: none;
+  color: #16325c; font-size: 20px; font-weight: 700; cursor: pointer;
+}
+.house-window .body { margin: 0; padding: 6px 16px 14px; }
 /* What the place is, in the colours of a note. */
-.house-window .kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.house-window .kinds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 8px; }
 .house-window .kind {
   display: flex; align-items: center; gap: 6px; padding: 3px 12px 3px 8px; border-radius: 99px;
   background: #fef3c7; color: #92400e; font-size: 14px; font-weight: 700;
 }
 .house-window .kind .icon { width: 20px; height: 20px; }
 .house-window p { margin: 0 0 8px; }
-.house-window h3 { margin: 10px 0 6px; font-size: 16px; }
-.house-window .count, .house-window .who { display: flex; align-items: center; gap: 8px; font-weight: 700; }
-.house-window .member { margin-bottom: 8px; padding: 8px 10px; border: 1px solid #c8d8e8; border-radius: 10px; }
+.house-window .body > .badge { display: table; margin: 0 auto 6px; }
+.house-window .count, .house-window .members { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
+.house-window .count { justify-content: center; }
+.house-window .count .icon, .house-window .members .icon { width: 30px; height: 30px; }
+.house-window .total {
+  margin: 0 0 10px; padding-bottom: 10px; border-bottom: 2px solid #dbe7f5;
+  font-size: 30px; font-weight: 700; line-height: 1.2; text-align: center;
+}
+.house-window .members { margin-bottom: 8px; }
+.house-window .member {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding: 10px 12px; border-radius: 16px; background: #eef5fe;
+}
+/* `hidden` must win over the line above. */
+.house-window .member[hidden] { display: none; }
+.house-window .member > .icon { width: 56px; height: 56px; }
+.house-window .words { min-width: 0; }
+.house-window .who { font-weight: 700; }
+/* Keep the two spaces each side of the bar between age and sex. */
+.house-window .line { white-space: pre-wrap; }
 .house-window .empty { padding: 16px 0; font-size: 18px; text-align: center; }
 .house-window .action {
   display: block; width: 100%; min-height: 44px; margin-bottom: 8px; border: 1px solid #1769c2; border-radius: 10px;
   background: #fff; color: #1769c2; font: inherit; font-weight: 700; cursor: pointer;
 }
-.house-window .action.more { background: #1769c2; color: #fff; }
+.house-window .action.more {
+  display: flex; justify-content: center; align-items: center; gap: 10px;
+  border: 0; border-radius: 99px; background: #d9eafc; color: #16325c;
+}
+.house-window .action.more .icon { width: 22px; height: 22px; }
+.house-window .edit {
+  display: block; min-height: 40px; margin: 0 auto; padding: 0 16px; border: 0; background: none;
+  color: #1769c2; font: inherit; font-weight: 700; cursor: pointer;
+}
 .house-window .note { color: #92400e; }
 .house-window .note:empty { display: none; }
 .badge { display: inline-block; margin: 0 0 8px; padding: 1px 10px; border-radius: 99px; background: #fef3c7; color: #92400e; font-size: 13px; font-weight: 700; }

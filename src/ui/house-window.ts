@@ -12,14 +12,12 @@ const ICON: Record<'male' | 'female', IconName> = { male: 'man', female: 'woman'
 const FIRST = 2;
 
 const memberText = (m: Member) => ({
-  heading: `คนที่ ${m.seq}`,
-  icon: m.sex ? ICON[m.sex] : ('person' as IconName),
+  heading: `คนที่ ${m.seq} : ${m.full_name}`,
+  icon: m.sex ? ICON[m.sex] : ('unknown' as IconName),
   lines: [
-    m.full_name,
-    m.age === null ? 'อายุ ไม่ระบุ' : `อายุ ${m.age} ปี`,
-    `เพศ ${m.sex ? SEX[m.sex] : 'ไม่ระบุ'}`,
-    `โรคประจำตัว: ${m.chronic_disease ?? 'ไม่มี'}`,
-    ...(m.disability ? [`ความพิการ: ${m.disability}`] : []),
+    `อายุ : ${m.age === null ? 'ไม่ระบุ' : `${m.age} ปี`}  |  เพศ : ${m.sex ? SEX[m.sex] : 'ไม่ระบุ'}`,
+    `โรคประจำตัว : ${m.chronic_disease ?? 'ไม่มี'}`,
+    ...(m.disability ? [`ความพิการ : ${m.disability}`] : []),
   ],
 });
 
@@ -73,8 +71,8 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
   const head = (house: Anchor, title: string) => {
     const x = button('close', '✕', dismiss);
     x.setAttribute('aria-label', 'ปิด');
-    const node = row('head', house.type, title);
-    node.append(x);
+    const node = el('div', 'head');
+    node.append(row('name', house.type, title), x);
     return node;
   };
 
@@ -93,22 +91,25 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
     if (text.empty) {
       body.append(el('p', 'empty', text.empty), button('action', '＋ เพิ่มข้อมูล', later), say);
     } else {
-      body.append(row('count', 'person', `จำนวนสมาชิกในครัวเรือน ${text.count} คน`), el('h3', '', 'สมาชิกในครัวเรือน'));
+      body.append(row('count', 'people', 'จำนวนสมาชิกในครัวเรือน'), el('p', 'total', `${text.count} คน`), row('members', 'people', 'สมาชิกในครัวเรือน'));
       const cards = text.members.map((m) => {
         const card = el('article', 'member');
-        card.append(row('who', m.icon, m.heading), ...m.lines.map((line) => el('div', '', line)));
+        const words = el('div', 'words');
+        words.append(el('div', 'who', m.heading), ...m.lines.map((line) => el('div', 'line', line)));
+        card.append(icon(m.icon), words);
         return card;
       });
       body.append(...cards);
       cards.slice(FIRST).forEach((card) => (card.hidden = true));
       if (cards.length > FIRST) {
-        const more = button('action more', 'ดูข้อมูลเพิ่มเติม', () => {
+        const more = button('action more', '', () => {
           cards.forEach((card) => (card.hidden = false));
           more.remove();
         });
+        more.append(icon('chart'), el('span', '', 'ดูข้อมูลเพิ่มเติม'), el('span', '', '›'));
         body.append(more);
       }
-      body.append(button('action', '✎ แก้ไขข้อมูล', later), say);
+      body.append(button('edit', '✎ แก้ไขข้อมูล', later), say);
     }
     panel.replaceChildren(head(house, text.title), body);
   };
