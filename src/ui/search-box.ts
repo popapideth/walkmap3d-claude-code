@@ -118,5 +118,10 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     if (q) look(q);
   });
 
-  return { clear };
+  /** Puts the list away, keeping what was typed and the lights on the map. */
+  const hide = () => {
+    results.hidden = true;
+  };
+
+  return { clear, hide };
 }

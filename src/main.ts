@@ -6,9 +6,10 @@ import type { MapData } from './map/types.ts';
 import { validateMap } from './map/validate.ts';
 import { buildScene } from './scene.ts';
 import { arrange } from './map/arrange.ts';
-import { flyTo, houseAnchors, pickHouse } from './ui/anchors.ts';
+import { flyTo, houseAnchors, pickHouse, type Anchor } from './ui/anchors.ts';
 import { search } from './ui/search.ts';
 import { mountChrome } from './ui/chrome.ts';
+import { mountSummary } from './ui/summary.ts';
 import { covered, createSearchBox, focusFor } from './ui/search-box.ts';
 import { createLayer } from './ui/labels.ts';
 import { mockSource } from './data/mock.ts';
@@ -46,6 +47,9 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   /** What the view is easing towards: a zoom level about a screen point, or a whole view (home). */
   let goal: { kind: 'zoom'; t: number; at: Ndc } | { kind: 'view'; to: State } | null = null;
   let atHome = true;
+  /** The house flown to, until the user moves the map: it is flown to again if the screen changes shape. */
+  let flown: Anchor | null = null;
+  const viewOf = (a: Anchor) => flyTo(a, params, aspect(), focusFor(innerWidth, innerHeight), covered(innerWidth, innerHeight));
   let dirty = true;
   let showZoom = (_t: number) => {};
 
@@ -53,10 +57,14 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   const anchors = houseAnchors(drawn);
   const layer = createLayer(document.querySelector<HTMLElement>('#overlay')!, anchors);
   const source = mockSource(map);
+  let windowOpen = false;
   const select = (id: string | null) => {
+    if (id !== flown?.id) flown = null;
+    windowOpen = id !== null;
     layer.setSelected(id);
     if (id) houseWindow.open(id);
     else houseWindow.close();
+    if (id) summary.fold();
     dirty = true;
   };
   const houseWindow = createHouseWindow(document.body, source, drawn, () => select(null));
@@ -66,8 +74,17 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     dirty = true;
   };
 
-  mountChrome(document.querySelector<HTMLElement>('#left')!, map);
-  const searchBox = createSearchBox(document.querySelector<HTMLElement>('#left')!, (q) => search(q, drawn, source), {
+  const left = document.querySelector<HTMLElement>('#left')!;
+  // The summary opens over the other things, so they are put away for it, and it for them.
+  const summary = mountSummary(document.body, source, () => {
+    select(null);
+    searchBox.hide();
+    left.querySelector('details')!.open = false;
+  });
+  left.addEventListener('pointerdown', () => summary.fold());
+  left.addEventListener('focusin', () => summary.fold());
+  mountChrome(left, map);
+  const searchBox = createSearchBox(left, (q) => search(q, drawn, source), {
     found(ids) {
       layer.setFound(ids);
       dirty = true;
@@ -76,7 +93,8 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
       const a = anchors.find((x) => x.id === id);
       if (!a) return;
       select(id);
-      goal = { kind: 'view', to: flyTo(a, params, aspect(), focusFor(innerWidth, innerHeight), covered(innerWidth, innerHeight)) };
+      flown = a;
+      goal = { kind: 'view', to: viewOf(a) };
       atHome = false;
     },
     clear() {
@@ -90,16 +108,19 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
       select(layer.labelAt(px, py) ?? pickHouse(anchors, state, params, innerWidth, innerHeight, px, py));
     },
     pan(from, to) {
+      flown = null;
       goal = null;
       atHome = false;
       set(panBy(state, params, from, to, aspect()));
     },
     zoomBy(dt, at) {
+      flown = null;
       const base = goal?.kind === 'zoom' ? goal.t : state.t;
       goal = { kind: 'zoom', t: Math.min(1, Math.max(0, base + dt)), at };
       atHome = false;
     },
     pinch(factor, at) {
+      flown = null;
       goal = null;
       atHome = false;
       const dt = Math.log(factor) / Math.log(params.viewH0 / params.viewH1);
@@ -121,6 +142,9 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     if (atHome) {
       goal = null;
       state = homeState(aspect());
+    } else if (flown) {
+      goal = null;
+      state = viewOf(flown);
     }
     dirty = true;
   };
@@ -153,6 +177,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     applyPose(camera, state, params, innerWidth, innerHeight);
     renderer.render(scene, camera);
     layer.update(state, params, innerWidth, innerHeight);
+    summary.update(innerWidth, innerHeight, state.t, windowOpen);
     showZoom(state.t);
   });
 
