@@ -174,7 +174,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 /* The community summary, under the compass. */
 .summary, .summary-button { position: fixed; top: calc(144px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); z-index: 3; }
 .summary-button {
-  width: 60px; min-height: 48px; padding: 6px; border: 0; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px #0003;
+  right: calc(16px + env(safe-area-inset-right)); min-height: 48px; padding: 6px 12px; white-space: nowrap; border: 0; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px #0003;
   color: #1769c2; font: inherit; font-size: 13px; font-weight: 700; line-height: 1.3; cursor: pointer;
 }
 .summary {
@@ -327,4 +327,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
   top: calc((158px + env(safe-area-inset-top)) / 1.25); right: calc((17.6px + env(safe-area-inset-right)) / 1.25);
 }
 /* folded to its button: under the larger compass too, and in line with it */
-[data-screen='wide'] .summary-button { top: calc(158px + env(safe-area-inset-top)); right: calc(17.6px + env(safe-area-inset-right)); }
+[data-screen='wide'] .summary-button {
+  /* as large as the closed symbol key: 137x43 on screen, with the same size of words */
+  zoom: 1.08; width: 127px; min-height: 40px; padding: 0; font-size: 18px;
+  top: calc((158px + env(safe-area-inset-top)) / 1.08); right: calc((17.6px + env(safe-area-inset-right)) / 1.08);
+}
