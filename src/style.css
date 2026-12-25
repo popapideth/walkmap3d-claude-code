@@ -14,16 +14,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 #home:hover { background: #e8f3fd; }
 #home:focus-visible { outline: 3px solid #0b63c5; outline-offset: 2px; }
 #home svg { display: block; fill: #1769c2; }
-#compass { top: calc(80px + env(safe-area-inset-top)); width: 76px; margin-right: -12px; pointer-events: none; }
+/* The circle is as big as the home button on every screen: it fills 96 of the 100 across. */
+#compass { top: calc(80px + env(safe-area-inset-top)); width: 54px; margin-right: -1px; pointer-events: none; }
 #compass circle { fill: #ffffffd9; }
 #compass path { fill: #5b7690; }
-#compass text { font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: central; fill: #17324d; }
+#compass text { font-size: 22px; font-weight: 700; text-anchor: middle; dominant-baseline: central; fill: #17324d; }
 #compass .north { fill: #c62828; }
-/* Phones, upright or on their side: the circle is as big as the home button, with letters still readable. */
-@media (max-width: 700px), (max-height: 499px) {
-  #compass { width: 54px; margin-right: -1px; }
-  #compass text { font-size: 22px; }
-}
 
 #error {
   position: fixed; inset: 0; margin: auto; width: min(90%, 420px); height: fit-content;
