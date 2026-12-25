@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import data from '../../public/data/map.json';
-import { DEFAULTS as P, LAND_EDGE_Z, LAND_END_Z, project, screenToGround } from '../camera/math.ts';
+import { clampState, DEFAULTS as P, LAND_EDGE_Z, LAND_END_Z, project, screenToGround } from '../camera/math.ts';
 import { arrange } from '../map/arrange.ts';
 import type { MapData } from '../map/types.ts';
 import { houseAnchors, type Anchor } from './anchors.ts';
@@ -11,7 +11,8 @@ const anchors = houseAnchors(arrange(data as unknown as MapData));
 const no = (n: string) => anchors.filter((a) => a.no === n);
 const SCREENS = [[1440, 900], [1280, 720], [1024, 768], [844, 390], [390, 750], [360, 740]];
 const pixel = (s: Parameters<typeof project>[0], a: Anchor, w: number, h: number) => {
-  const n = project(s, P, w / h, { x: a.x, y: 1, z: a.z })!;
+  const n = project(s, P, w / h, { x: a.x, y: 1, z: a.z });
+  if (!n) return [NaN, Infinity]; // behind the camera: below the screen
   return [((n.nx + 1) / 2) * w, ((1 - n.ny) / 2) * h];
 };
 
@@ -45,6 +46,37 @@ describe('houseView', () => {
 });
 
 describe('fitView', () => {
+  it('shows both 204/1 houses on a wide screen, far apart as they are', () => {
+    for (const [w, h] of [[1914, 915], [1920, 950]]) {
+      const view = groupView(no('204/1'), P, w, h, coveredBy(w, h, 218));
+      for (const a of no('204/1')) {
+        const [x, y] = pixel(view, a, w, h);
+        expect(x > 0 && x < w && y > 0 && y < h, `${w} ${x.toFixed()},${y.toFixed()}`).toBe(true);
+      }
+    }
+  });
+  it('leaves no 204/1 house hidden under a panel on a smaller computer: seen, or off screen with its arrow', () => {
+    for (const [w, h] of [[1440, 900], [1280, 720], [1024, 768]]) {
+      const covers = coveredBy(w, h, 218);
+      const view = groupView(no('204/1'), P, w, h, covers);
+      const seen = no('204/1').map((a) => {
+        const [x, y] = pixel(view, a, w, h);
+        if (!(x >= 0 && x <= w && y >= 0 && y <= h)) return 'arrow';
+        return covers.some((c) => x > c.left && x < c.right && y > c.top && y < c.bottom) ? 'hidden' : 'seen';
+      });
+      expect(seen, `${w}`).toContain('seen');
+      expect(seen, `${w}`).not.toContain('hidden');
+    }
+  });
+  it('never goes further to a side than the map can be dragged, on a computer', () => {
+    const shared = [...new Set(anchors.map((a) => a.no))].filter((n) => n && no(n!).length > 1) as string[];
+    for (const [w, h] of [[1914, 915], [1280, 720]]) {
+      for (const n of shared) {
+        const s = groupView(no(n), P, w, h, coveredBy(w, h, 218));
+        expect(clampState(s, P, w / h).x, `${w} ${n}`).toBeCloseTo(s.x);
+      }
+    }
+  });
   it('shows both houses of a shared number on a computer, unless they are too far apart', () => {
     for (const [w, h, far] of [[1920, 950, true], [1440, 900, false], [1280, 720, false]] as const) {
       for (const n of ['54/1', '355', ...(far ? ['91'] : [])]) {
@@ -68,19 +100,23 @@ describe('fitView', () => {
 });
 
 describe('groupView', () => {
-  it('has the first house in the clear, whichever it is, when they cannot all be shown', () => {
+  it('has a found house in the clear, the first one on a phone, when they cannot all be shown', () => {
     const bad: string[] = [];
     for (const [w, h] of SCREENS) {
       const covers = coveredBy(w, h, w > 700 ? 200 : 270);
+      const clear = (s: Parameters<typeof project>[0], a: Anchor) => {
+        const [x, y] = pixel(s, a, w, h);
+        return x >= 0 && x <= w && y >= 0 && y <= h && !covers.some((c) => x > c.left && x < c.right && y > c.top && y < c.bottom);
+      };
       for (const a of anchors) {
         const far = anchors.reduce((m, b) => (Math.hypot(b.x - a.x, b.z - a.z) > Math.hypot(m.x - a.x, m.z - a.z) ? b : m));
-        const [x, y] = pixel(groupView([a, far], P, w, h, covers), a, w, h);
-        const under = covers.some((c) => x > c.left && x < c.right && y > c.top && y < c.bottom);
-        if (under || x < 0 || x > w || y < 0 || y > h) bad.push(`${w}x${h} ${a.no} ${x.toFixed()},${y.toFixed()}`);
+        const s = groupView([a, far], P, w, h, covers);
+        const phone = w <= 700 || h < 500;
+        if (!(clear(s, a) || (!phone && clear(s, far)))) bad.push(`${w}x${h} ${a.no}`);
       }
     }
     expect(bad).toEqual([]);
-  });
+  }, 60_000); // tries every house on every screen
 });
 
 describe('offScreen', () => {

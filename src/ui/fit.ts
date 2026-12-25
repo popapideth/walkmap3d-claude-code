@@ -1,5 +1,5 @@
 /** Which view shows a chosen house, or all the houses a search found. */
-import { onLand, project, screenToGround, type Ndc, type Params, type State } from '../camera/math.ts';
+import { BOUNDS, clampState, onLand, project, screenToGround, type Ndc, type Params, type State } from '../camera/math.ts';
 import { flyTo, type Anchor } from './anchors.ts';
 import { ABOVE_SHEET, focusFor, isPhone, NARROW, selectZoom } from './search-box.ts';
 
@@ -37,8 +37,14 @@ const ROOM = { x: 24, y: 28 };
 /** Places on the screen to try for the middle of the group, the best first. */
 const MIDDLES = [0, 0.1, -0.1, 0.2, -0.2, 0.3].flatMap((nx) => [-0.1, -0.2, 0, -0.3, 0.1, -0.5, 0.3].map((ny) => ({ nx, ny })));
 
+/** On a computer a search result's view stays where the map can be dragged: no empty land beside the village. */
+function inVillage(s: State, p: Params, width: number, height: number): State {
+  return isPhone(width, height) ? s : { ...s, x: clampState(s, p, width / height).x };
+}
+
 /** The closest view with none of these houses covered or off the screen. null = too far apart for this screen. */
-export function fitView(houses: Anchor[], p: Params, width: number, height: number, covers: Rect[], closest = selectZoom(width, height)): State | null {
+export function fitView(houses: Anchor[], p: Params, width: number, height: number, covers: Rect[], closest = selectZoom(width, height), anywhere = false): State | null {
+  const hold = (s: State) => (anywhere ? s : inVillage(s, p, width, height));
   const aspect = width / height;
   // On a narrow screen the list covers the top, so the river's far side may lie behind it.
   const top = width <= NARROW ? 1 - (2 * covers[0].bottom) / height : 1;
@@ -51,9 +57,11 @@ export function fitView(houses: Anchor[], p: Params, width: number, height: numb
       (c) => x > c.left - ROOM.x && x < c.right + ROOM.x && y > c.top - ROOM.y && y < c.bottom + ROOM.y,
     );
   };
+  // Set once a view has all the houses on the screen, covered or not.
+  let together = false;
   for (let t = closest; t > -0.001; t -= 0.02) {
     for (const middle of MIDDLES) {
-      let s: State = { t: Math.max(0, t), x: mean((a) => a.x), z: mean((a) => a.z) };
+      let s = hold({ t: Math.max(0, t), x: mean((a) => a.x), z: mean((a) => a.z) });
       // Far things look smaller, so the middle on the ground is not the middle on screen: a few steps get there.
       for (let i = 0; i < 4; i++) {
         const seen = spots(s).filter((n) => n !== null);
@@ -62,28 +70,53 @@ export function fitView(houses: Anchor[], p: Params, width: number, height: numb
         const is = screenToGround(s, p, mid(seen.map((n) => n.nx)), mid(seen.map((n) => n.ny)), aspect);
         const want = screenToGround(s, p, middle.nx, middle.ny, aspect);
         if (!is || !want) break;
-        s = onLand({ t: s.t, x: s.x + is.x - want.x, z: s.z + is.z - want.z }, p, aspect, -1, top);
+        const moved = onLand({ t: s.t, x: s.x + is.x - want.x, z: s.z + is.z - want.z }, p, aspect, -1, top);
+        s = hold(moved);
       }
       const seen = spots(s);
       if (seen.every(clear)) return s;
+      together ||= seen.every((n) => n !== null && Math.abs(n.nx) <= 1 && Math.abs(n.ny) <= 1);
       // Wider than the screen, wherever its middle is: go further out at once.
       const wide = (v: number[]) => Math.max(...v) - Math.min(...v) > 2;
       if (seen.every((n) => n !== null) && (wide(seen.map((n) => n.nx)) || wide(seen.map((n) => n.ny)))) break;
     }
   }
+  // Only a computer, and only houses that could share a screen at all, are worth looking everywhere for.
+  if (isPhone(width, height) || houses.length < 2 || !together) return null;
+  // Houses at opposite corners can have a view that the steps above walk past: try the whole village.
+  for (let t = Math.floor(closest * 10) / 10; t > -0.001; t -= 0.1) {
+    for (let x = -BOUNDS.x; x <= BOUNDS.x; x += 2) {
+      for (let z = -BOUNDS.z; z <= BOUNDS.z; z += 2) {
+        const s: State = { t: Math.max(0, t), x, z };
+        if (!houses.every((a) => clear(project(s, p, aspect, { x: a.x, y: 1, z: a.z })))) continue;
+        if (clampState(s, p, aspect).x === x && onLand(s, p, aspect, -1, top).z === z) return s;
+      }
+    }
+  }
   return null;
 }
 
-/** All the found houses, or, when they are too far apart, the first one from as far out as leaves it in the clear. */
+/**
+ * All the found houses, or, when they cannot share the screen, the first one that can be shown without
+ * leaving the village, from as far out as leaves it in the clear. The others get an arrow.
+ */
 export function groupView(houses: Anchor[], p: Params, width: number, height: number, covers: Rect[]): State {
   const all = fitView(houses, p, width, height, covers);
   if (all) return all;
   const last = selectZoom(width, height);
-  for (let t = 0; t < last; t += 0.1) {
-    const s = fitView(houses.slice(0, 1), p, width, height, covers, t);
+  const one = (a: Anchor, anywhere: boolean) => {
+    for (let t = 0; t < last; t += 0.1) {
+      const s = fitView([a], p, width, height, covers, t, anywhere);
+      if (s) return s;
+    }
+    return fitView([a], p, width, height, covers, last, anywhere);
+  };
+  // On a phone it is always the first one found.
+  for (const a of isPhone(width, height) ? houses.slice(0, 1) : houses) {
+    const s = one(a, false);
     if (s) return s;
   }
-  return fitView(houses.slice(0, 1), p, width, height, covers) ?? houseView(houses[0], p, width, height);
+  return (isPhone(width, height) ? null : one(houses[0], true)) ?? houseView(houses[0], p, width, height);
 }
 
 export type Side = 'left' | 'up' | 'down' | 'right';

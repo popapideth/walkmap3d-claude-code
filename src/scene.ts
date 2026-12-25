@@ -3,7 +3,9 @@ import { LAND_END_Z, mapToWorld } from './camera/math.ts';
 import { arrange, arrangedPoint } from './map/arrange.ts';
 import { displayPoint } from './map/layout.ts';
 import { bankZ, nearBank, RIVER_WIDTH, TREE_STRIP } from './map/river.ts';
+import { soiName } from './map/soi.ts';
 import { castShadows, villageDetail } from './models/detail.ts';
+import { sign } from './models/kit.ts';
 import { mergeByColour } from './models/merge.ts';
 import { ribbon } from './models/ribbon.ts';
 import { STAR_COLOUR, starPoints } from './models/star.ts';
@@ -165,6 +167,15 @@ function road(path: XY[], width: number, color: string, y: number) {
     group.add(end);
   }
   return group;
+}
+
+/** A soi's name painted flat along the middle of its road. */
+function soiSign(name: string, path: XY[], width: number) {
+  const at = soiName(name, path.map(world), width);
+  const words = sign(name, at.length, at.height, '#2f5d8a');
+  words.geometry.rotateX(-Math.PI / 2).rotateY(at.angle);
+  words.position.set(at.x, 0.2, at.z);
+  return words;
 }
 
 /** Gable roof: ridge runs along x, front slope faces the camera. */
@@ -333,8 +344,10 @@ export function buildScene(source: MapData) {
   scene.add(...rows, fields());
 
   for (const r of map.roads) {
-    if (r.name !== MAIN_ROAD_NAME) scene.add(road(r.points, r.width * 0.1 + 0.45, '#e9e4d3', 0.09), road(r.points, r.width * 0.1, '#8f949b', 0.12));
-    else {
+    if (r.name !== MAIN_ROAD_NAME) {
+      scene.add(road(r.points, r.width * 0.1 + 0.45, '#e9e4d3', 0.09), road(r.points, r.width * 0.1, '#8f949b', 0.12));
+      if (r.name) scene.add(soiSign(r.name, r.points, r.width * 0.1));
+    } else {
       scene.add(across(r.points, r.width * 0.1, '#5c6168', 0.15));
       scene.add(across(r.points, 0.5, '#f4f1e4', 0.2));
     }
