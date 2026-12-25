@@ -301,20 +301,20 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
  * The user's choice of sizes by screen; data-screen is set from ui/scale.ts. zoom scales a box's
  * offsets too, so boxes given the same factor keep their places.
  * An upright tablet: the name, symbol key, roof count and summary are much larger; the house window
- * (its --beside is already on screen), search box, home button and compass only a little.
+ * (its --beside is already on screen), search box, home button and compass a fifth.
  */
 [data-screen='tablet'] .title, [data-screen='tablet'] .roofs { zoom: calc(var(--ui, 1) * 1.56); }
 [data-screen='tablet'] .legend { zoom: calc(var(--ui, 1) * 0.9 * 1.56); }
 [data-screen='tablet'] .summary, [data-screen='tablet'] .summary-button {
   zoom: calc((1 + var(--ui, 1)) / 2 * 1.56);
   /* under the compass, which grows less than the summary does */
-  top: calc((156px + env(safe-area-inset-top)) / ((1 + var(--ui, 1)) / 2 * 1.56));
+  top: calc((173px + env(safe-area-inset-top)) / ((1 + var(--ui, 1)) / 2 * 1.56));
 }
 [data-screen='tablet'] #home, [data-screen='tablet'] #compass, [data-screen='tablet'] .search,
-[data-screen='tablet'] .off-screen { zoom: 1.08; }
-[data-screen='tablet'] .house-window { zoom: 1.08; left: calc(var(--beside, 0px) / 1.08); }
+[data-screen='tablet'] .off-screen { zoom: 1.2; }
+[data-screen='tablet'] .house-window { zoom: 1.2; left: calc(var(--beside, 0px) / 1.2); }
 /* and a little narrower, clear of the larger name at 744 wide */
-[data-screen='tablet'] .search { width: 280px; }
+[data-screen='tablet'] .search { width: 250px; }
 
 /* A large computer screen: name, symbol key and roof count a fifth larger. */
 [data-screen='wide'] .title, [data-screen='wide'] .legend { zoom: calc(var(--ui, 1) * 0.9 * 1.2); }
@@ -326,3 +326,5 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
   zoom: 1.25; width: 316.8px; /* 396 on screen */
   top: calc((158px + env(safe-area-inset-top)) / 1.25); right: calc((17.6px + env(safe-area-inset-right)) / 1.25);
 }
+/* folded to its button: under the larger compass too, and in line with it */
+[data-screen='wide'] .summary-button { top: calc(158px + env(safe-area-inset-top)); right: calc(17.6px + env(safe-area-inset-right)); }
