@@ -261,3 +261,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
   /* the developer's camera panel would sit on the arrows */
   body:has(.results.many:not([hidden])) #dev { display: none; }
 }
+
+/* Up to 710 wide the summary keeps the size it has just above that (the user's choice). */
+@media (max-width: 700px) {
+  .summary { zoom: 0.86; top: calc((144px + env(safe-area-inset-top)) / 0.86); }
+}
+
+/* From 1110 wide the name is a tenth smaller (the user's choice). */
+@media (min-width: 1110px) and (min-height: 500px) {
+  .title { zoom: calc(var(--ui, 1) * 0.9); }
+}
