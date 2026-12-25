@@ -5,7 +5,7 @@ import { arrange } from '../map/arrange.ts';
 import type { MapData } from '../map/types.ts';
 import { houseView } from './fit.ts';
 import { flyTo, houseAnchors, screenBox } from './anchors.ts';
-import { tabletScale } from './scale.ts';
+import { windowScale } from './scale.ts';
 import { CARD, cardLeft, dropsSearch, focusFor, listCovers, keyboardHeight, nextStep, selectZoom } from './search-box.ts';
 
 const anchors = houseAnchors(arrange(data as unknown as MapData));
@@ -39,25 +39,26 @@ describe('a chosen house', () => {
 
   it('opens the window right beside the house on a computer, the two of them in the middle', () => {
     for (const [w, h] of [[1914, 915], [1440, 900], [1280, 720], [1024, 768], [720, 600]]) {
+      const card = CARD * windowScale(w, h);
       const bad: string[] = [];
       for (const a of anchors) {
         const s = houseView(a, P, w, h);
         const box = screenBox(a, s, P, w, h)!;
-        const left = cardLeft(box.right, w);
+        const left = cardLeft(box.right, w, card);
         const gap = left - box.right;
-        if (!(box.left > 0 && gap >= 8 && gap <= 40 && left + CARD <= w - 8)) bad.push(`${a.id} ${box.left.toFixed()} ${gap.toFixed()}`);
+        if (!(box.left > 0 && gap >= 8 && gap <= 40 && left + card <= w - 8)) bad.push(`${a.id} ${box.left.toFixed()} ${gap.toFixed()}`);
         // house and window together are centred, where the screen is wide enough for that
-        if (w >= 1280 && Math.abs((box.left + left + CARD) / 2 - w / 2) > 40) bad.push(`${a.id} off centre`);
+        if (w >= 1280 && Math.abs((box.left + left + card) / 2 - w / 2) > 40) bad.push(`${a.id} off centre`);
       }
       expect(bad.slice(0, 5), `${w}x${h}`).toEqual([]);
     }
   });
 });
 
-describe('a chosen house on an upright tablet', () => {
-  it('has the window, a little wider there, beside it without covering it', () => {
-    for (const [w, h] of [[744, 1133], [820, 1180], [1024, 1366]]) {
-      const card = CARD * tabletScale(w, h);
+describe('a chosen house where the window is larger', () => {
+  it('has the window beside it without covering it, on an upright tablet and a large screen', () => {
+    for (const [w, h] of [[744, 1133], [820, 1180], [1024, 1366], [1920, 1080], [1914, 915]]) {
+      const card = CARD * windowScale(w, h);
       const bad: string[] = [];
       for (const a of anchors) {
         const box = screenBox(a, houseView(a, P, w, h), P, w, h)!;

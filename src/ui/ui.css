@@ -317,6 +317,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 [data-screen='tablet'] .search { width: 250px; }
 
 /* A large computer screen: name, symbol key and roof count a fifth larger. */
+[data-screen='wide'] .house-window { zoom: 1.1; left: calc(var(--beside, 0px) / 1.1); }
 [data-screen='wide'] .title, [data-screen='wide'] .legend { zoom: calc(var(--ui, 1) * 0.9 * 1.2); }
 [data-screen='wide'] .roofs { zoom: 1.2; }
 /* search box and home button a tenth larger; the compass stays the size of the home button */

@@ -1,7 +1,7 @@
 /** The one search box, and the list under it when several houses match. */
 import type { Ndc } from '../camera/math.ts';
 import { el, latest } from './dom.ts';
-import { tabletScale } from './scale.ts';
+import { windowScale } from './scale.ts';
 import { icon } from './icons.ts';
 import type { Hit } from './search.ts';
 
@@ -25,7 +25,7 @@ export function focusFor(width: number, height: number): Ndc {
   // A phone on its side keeps the window docked on the right.
   if (height < 500) return { nx: (LEFT + width - WINDOW) / width - 1, ny: 0 };
   // A computer: the house and the window beside it, together in the middle.
-  const x = Math.max(HOUSE_MIN, width / 2 - (CARD * tabletScale(width, height) + GAP) / 2);
+  const x = Math.max(HOUSE_MIN, width / 2 - (CARD * windowScale(width, height) + GAP) / 2);
   return { nx: (2 * x) / width - 1, ny: 0 };
 }
 
