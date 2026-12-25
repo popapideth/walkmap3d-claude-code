@@ -10,7 +10,7 @@ import { flyTo, houseAnchors, pickHouse, type Anchor, screenBox } from './ui/anc
 import { search } from './ui/search.ts';
 import { mountChrome } from './ui/chrome.ts';
 import { mountSummary } from './ui/summary.ts';
-import { createSearchBox, isPhone } from './ui/search-box.ts';
+import { createSearchBox, isPhone, dropsSearch } from './ui/search-box.ts';
 import { coveredBy, groupView, houseView, offScreen } from './ui/fit.ts';
 import { createOffScreen } from './ui/off-screen.ts';
 import { createLayer } from './ui/labels.ts';
@@ -72,6 +72,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   const select = (id: string | null) => {
     if (id !== kept?.id) kept = null;
     if (id) several = false;
+    if (id && dropsSearch(found.map((a) => a.id), id)) searchBox.clear();
     if (!id && windowOpen) {
       // On a phone the land may have ended behind the window that is going away.
       const now = goal?.kind === 'view' ? goal.to : state;

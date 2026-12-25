@@ -54,6 +54,9 @@ export function nextStep(q: string, hits: Hit[], entered: boolean) {
   return { kind: 'list' } as const;
 }
 
+/** Opening a house the search did not find means the user has moved on: its lights go out. */
+export const dropsSearch = (found: string[], chosen: string) => found.length > 0 && !found.includes(chosen);
+
 type Handlers = {
   /** A new search is showing its results: the house window belongs to an older one. */
   dismiss(): void;

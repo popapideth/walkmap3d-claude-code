@@ -5,7 +5,7 @@ import { arrange } from '../map/arrange.ts';
 import type { MapData } from '../map/types.ts';
 import { houseView } from './fit.ts';
 import { flyTo, houseAnchors, screenBox } from './anchors.ts';
-import { CARD, cardLeft, focusFor, nextStep, selectZoom } from './search-box.ts';
+import { CARD, cardLeft, dropsSearch, focusFor, nextStep, selectZoom } from './search-box.ts';
 
 const anchors = houseAnchors(arrange(data as unknown as MapData));
 
@@ -70,5 +70,15 @@ describe('nextStep', () => {
   });
   it('says a number was not found even when it is one digit', () => {
     for (const q of ['3', '๓']) expect(nextStep(q, [], false)).toEqual({ kind: 'message', text: 'ไม่พบ' });
+  });
+});
+
+describe('dropsSearch', () => {
+  it('puts the last search away when a house it did not find is chosen', () => {
+    expect(dropsSearch(['a'], 'b')).toBe(true);
+  });
+  it('keeps it for one of the found houses, so its namesake stays lit', () => {
+    expect(dropsSearch(['a', 'b'], 'b')).toBe(false);
+    expect(dropsSearch([], 'b')).toBe(false);
   });
 });
