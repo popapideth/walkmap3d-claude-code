@@ -8,6 +8,8 @@ import { buildScene } from './scene.ts';
 import { arrange } from './map/arrange.ts';
 import { houseAnchors, pickHouse } from './ui/anchors.ts';
 import { createLayer } from './ui/labels.ts';
+import { mockSource } from './data/mock.ts';
+import { createHouseWindow } from './ui/house-window.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#map')!;
 
@@ -47,10 +49,14 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   const drawn = arrange(map);
   const anchors = houseAnchors(drawn);
   const layer = createLayer(document.querySelector<HTMLElement>('#overlay')!, anchors);
+  const source = mockSource(map);
   const select = (id: string | null) => {
     layer.setSelected(id);
+    if (id) houseWindow.open(id);
+    else houseWindow.close();
     dirty = true;
   };
+  const houseWindow = createHouseWindow(document.body, source, drawn, () => select(null));
 
   const set = (next: State) => {
     state = next;

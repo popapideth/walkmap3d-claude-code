@@ -1,0 +1,132 @@
+/** The window for one house (PLAN.md section 6). */
+import type { DataSource, Household, Member } from '../data/types.ts';
+import type { MapData } from '../map/types.ts';
+import { houseAnchors, type Anchor } from './anchors.ts';
+import { el, latest } from './dom.ts';
+import { icon, type IconName } from './icons.ts';
+
+const SEX = { male: 'ชาย', female: 'หญิง' };
+const ICON: Record<'male' | 'female', IconName> = { male: 'man', female: 'woman' };
+/** The small window shows this many members; a button shows the rest. */
+const FIRST = 2;
+
+const memberText = (m: Member) => ({
+  heading: `คนที่ ${m.seq}`,
+  icon: m.sex ? ICON[m.sex] : ('person' as IconName),
+  lines: [
+    m.full_name,
+    m.age === null ? 'อายุ ไม่ระบุ' : `อายุ ${m.age} ปี`,
+    `เพศ ${m.sex ? SEX[m.sex] : 'ไม่ระบุ'}`,
+    `โรคประจำตัว: ${m.chronic_disease ?? 'ไม่มี'}`,
+    ...(m.disability ? [`ความพิการ: ${m.disability}`] : []),
+  ],
+});
+
+/** Everything the window says. `sharedCount`: houses on the map with this number. */
+export function windowText(house: Anchor, data: Household, sharedCount: number) {
+  return {
+    title: house.no === null ? 'บ้านไม่มีเลขที่' : `บ้านเลขที่ ${house.no}`,
+    notes: sharedCount > 1 ? [`บ้านเลขที่นี้มี ${sharedCount} หลังในแผนที่`] : [],
+    count: data.members.length,
+    empty: data.household_id === null ? 'ยังไม่มีข้อมูล' : null,
+    members: data.members.map(memberText),
+  };
+}
+
+export function createHouseWindow(root: HTMLElement, source: DataSource, map: MapData, onClose: () => void) {
+  const anchors = new Map(houseAnchors(map).map((a) => [a.id, a]));
+  const panel = el('section', 'house-window');
+  panel.hidden = true;
+  panel.setAttribute('aria-live', 'polite');
+  root.append(panel);
+  let current: Anchor | null = null;
+
+  const button = (className: string, text: string, run: () => void) => {
+    const b = el('button', className, text);
+    b.type = 'button';
+    b.addEventListener('click', run);
+    return b;
+  };
+  const row = (className: string, name: IconName, text: string) => {
+    const node = el('div', className);
+    node.append(icon(name), el('span', '', text));
+    return node;
+  };
+
+  const close = () => {
+    current = null;
+    panel.hidden = true;
+  };
+  const dismiss = () => {
+    close();
+    onClose();
+  };
+
+  const head = (house: Anchor, title: string) => {
+    const x = button('close', '✕', dismiss);
+    x.setAttribute('aria-label', 'ปิด');
+    const node = row('head', house.type, title);
+    node.append(x);
+    return node;
+  };
+
+  const show = (data: Household) => {
+    const house = current;
+    if (!house || house.id !== data.house_id) return;
+    const shared = house.no === null ? 0 : [...anchors.values()].filter((a) => a.no === house.no).length;
+    const text = windowText(house, data, shared);
+    const body = el('div', 'body');
+    body.append(...text.notes.map((n) => el('p', 'note', n)), el('p', 'badge', 'ข้อมูลสมมติ'));
+
+    const say = el('p', 'note');
+    const later = () => (say.textContent = 'ยังใช้ไม่ได้ จะทำในเฟส 5');
+    if (text.empty) {
+      body.append(el('p', 'empty', text.empty), button('action', '＋ เพิ่มข้อมูล', later), say);
+    } else {
+      body.append(row('count', 'person', `จำนวนสมาชิกในครัวเรือน ${text.count} คน`), el('h3', '', 'สมาชิกในครัวเรือน'));
+      const cards = text.members.map((m) => {
+        const card = el('article', 'member');
+        card.append(row('who', m.icon, m.heading), ...m.lines.map((line) => el('div', '', line)));
+        return card;
+      });
+      body.append(...cards);
+      cards.slice(FIRST).forEach((card) => (card.hidden = true));
+      if (cards.length > FIRST) {
+        const more = button('action more', 'ดูข้อมูลเพิ่มเติม', () => {
+          cards.forEach((card) => (card.hidden = false));
+          more.remove();
+          panel.classList.add('full');
+        });
+        body.append(more);
+      }
+      body.append(button('action', '✎ แก้ไขข้อมูล', later), say);
+    }
+    panel.replaceChildren(head(house, text.title), body);
+  };
+
+  const load = latest((id: string) => source.household(id), show, () => {
+    if (!current) return;
+    const id = current.id;
+    const body = el('div', 'body');
+    body.append(el('p', 'empty', 'โหลดข้อมูลไม่ได้'), button('action', 'ลองใหม่', () => load(id)));
+    panel.replaceChildren(head(current, windowText(current, { members: [] } as unknown as Household, 0).title), body);
+  });
+
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && current) dismiss();
+  });
+
+  return {
+    open(id: string) {
+      const house = anchors.get(id);
+      if (!house) return;
+      current = house;
+      panel.classList.remove('full');
+      panel.replaceChildren(head(house, windowText(house, { members: [] } as unknown as Household, 0).title), el('p', 'body', 'กำลังโหลด...'));
+      panel.scrollTop = 0;
+      panel.hidden = false;
+      load(id);
+    },
+    close,
+  };
+}

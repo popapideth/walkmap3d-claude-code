@@ -10,3 +10,41 @@
   box-shadow: 0 0 12px 4px #fde047cc, inset 0 0 10px #fde04799;
 }
 .glow.selected { border-color: #fff; box-shadow: 0 0 14px 6px #f59e0b, inset 0 0 10px #fde047; }
+
+.icon { width: 24px; height: 24px; flex: none; }
+
+/* The window for one house: beside the home button on wide screens, from the bottom on narrow ones. */
+.house-window {
+  position: fixed; top: calc(16px + env(safe-area-inset-top)); right: calc(92px + env(safe-area-inset-right));
+  width: 320px; max-height: calc(100% - 32px); overflow: auto; overscroll-behavior: contain;
+  border-radius: 14px; background: #fff; box-shadow: 0 4px 20px #0004; font-size: 15px; line-height: 1.5;
+}
+.house-window .head {
+  position: sticky; top: 0; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px;
+  border-bottom: 2px solid #1769c2; background: #e8f3fd; font-size: 19px; font-weight: 700;
+}
+.house-window .head .icon { width: 34px; height: 34px; }
+.house-window .head span { flex: 1; }
+.house-window .close { width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; font-size: 18px; cursor: pointer; }
+.house-window .body { margin: 0; padding: 10px 14px 14px; }
+.house-window p { margin: 0 0 8px; }
+.house-window h3 { margin: 10px 0 6px; font-size: 16px; }
+.house-window .count, .house-window .who { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.house-window .member { margin-bottom: 8px; padding: 8px 10px; border: 1px solid #c8d8e8; border-radius: 10px; }
+.house-window .empty { padding: 16px 0; font-size: 18px; text-align: center; }
+.house-window .action {
+  display: block; width: 100%; min-height: 44px; margin-bottom: 8px; border: 1px solid #1769c2; border-radius: 10px;
+  background: #fff; color: #1769c2; font: inherit; font-weight: 700; cursor: pointer;
+}
+.house-window .action.more { background: #1769c2; color: #fff; }
+.house-window .note { color: #92400e; }
+.house-window .note:empty { display: none; }
+.badge { display: inline-block; margin: 0 0 8px; padding: 1px 10px; border-radius: 99px; background: #fef3c7; color: #92400e; font-size: 13px; font-weight: 700; }
+button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-offset: 2px; }
+
+@media (max-width: 700px) {
+  .house-window {
+    top: auto; right: 0; bottom: 0; left: 0; width: auto; max-height: 60%;
+    border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom);
+  }
+}

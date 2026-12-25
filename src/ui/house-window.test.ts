@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import type { Household, Member } from '../data/types.ts';
+import type { Anchor } from './anchors.ts';
+import { latest } from './dom.ts';
+import { windowText } from './house-window.ts';
+
+const house = { id: 'h1', no: '12/1', type: 'house' } as Anchor;
+const member: Member = {
+  id: 'm1', seq: 1, full_name: 'นายตัวอย่าง สมมติหนึ่ง', sex: 'male', age: 40, birth_year: 1986,
+  chronic_disease: null, disability: null,
+};
+const data = (members: Member[]) => ({ household_id: members.length ? 'x' : null, members }) as Household;
+
+describe('latest', () => {
+  it('shows only the answer to the newest call', async () => {
+    const wait: Record<string, { resolve(v: string): void; reject(e: Error): void }> = {};
+    const shown: string[] = [];
+    let failures = 0;
+    const call = latest(
+      (arg: string) => new Promise<string>((resolve, reject) => (wait[arg] = { resolve, reject })),
+      (v) => shown.push(v),
+      () => failures++,
+    );
+    call('a');
+    call('b');
+    wait.b.resolve('B');
+    wait.a.resolve('A');
+    await new Promise((r) => setTimeout(r));
+    call('c');
+    call('d');
+    wait.c.reject(new Error('old'));
+    wait.d.reject(new Error('new'));
+    await new Promise((r) => setTimeout(r));
+    expect(shown).toEqual(['B']);
+    expect(failures).toBe(1);
+  });
+});
+
+describe('windowText', () => {
+  it('names the house by its number', () => {
+    expect(windowText(house, data([member]), 1).title).toBe('บ้านเลขที่ 12/1');
+    expect(windowText({ ...house, no: null }, data([]), 0).title).toBe('บ้านไม่มีเลขที่');
+  });
+  it('says when the number is on two houses', () => {
+    expect(windowText(house, data([member]), 2).notes).toEqual(['บ้านเลขที่นี้มี 2 หลังในแผนที่']);
+    expect(windowText(house, data([member]), 1).notes).toEqual([]);
+  });
+  it('writes each member, with no disease as ไม่มี and no disability line', () => {
+    const text = windowText(house, data([member]), 1);
+    expect(text.count).toBe(1);
+    expect(text.members).toEqual([{
+      heading: 'คนที่ 1', icon: 'man',
+      lines: ['นายตัวอย่าง สมมติหนึ่ง', 'อายุ 40 ปี', 'เพศ ชาย', 'โรคประจำตัว: ไม่มี'],
+    }]);
+  });
+  it('writes a disability, and unknown age and sex', () => {
+    const m = { ...member, sex: null, age: null, chronic_disease: 'หอบหืด', disability: 'ทางการได้ยิน' };
+    expect(windowText(house, data([m]), 1).members[0]).toEqual({
+      heading: 'คนที่ 1', icon: 'person',
+      lines: ['นายตัวอย่าง สมมติหนึ่ง', 'อายุ ไม่ระบุ', 'เพศ ไม่ระบุ', 'โรคประจำตัว: หอบหืด', 'ความพิการ: ทางการได้ยิน'],
+    });
+  });
+  it('says an empty household has no data yet', () => {
+    const text = windowText(house, data([]), 1);
+    expect(text.empty).toBe('ยังไม่มีข้อมูล');
+    expect(text.members).toEqual([]);
+  });
+});
