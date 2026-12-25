@@ -19,10 +19,10 @@ describe('screenKind', () => {
       expect(windowScale(w, h)).toBe(1.2);
     }
   });
-  it('knows a large computer screen, with or without the browser bars, and makes its window a tenth larger', () => {
+  it('knows a large computer screen, with or without the browser bars, and makes its window a twentieth larger', () => {
     for (const [w, h] of [[1920, 1080], [1914, 915]]) {
       expect(screenKind(w, h), `${w}x${h}`).toBe('wide');
-      expect(windowScale(w, h)).toBe(1.1);
+      expect(windowScale(w, h)).toBe(1.05);
     }
   });
   it('leaves phones and ordinary computers alone', () => {

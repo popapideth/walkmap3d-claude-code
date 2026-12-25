@@ -14,4 +14,4 @@ export function screenKind(width: number, height: number): 'tablet' | 'wide' | '
 }
 
 /** How much larger the house window is on an upright tablet or a large screen; ui.css says the same. */
-export const windowScale = (width: number, height: number) => ({ tablet: 1.2, wide: 1.1, '': 1 })[screenKind(width, height)];
+export const windowScale = (width: number, height: number) => ({ tablet: 1.2, wide: 1.05, '': 1 })[screenKind(width, height)];

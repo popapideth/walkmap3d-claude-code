@@ -316,20 +316,20 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 /* and a little narrower, clear of the larger name at 744 wide */
 [data-screen='tablet'] .search { width: 250px; }
 
-/* A large computer screen: name, symbol key and roof count a fifth larger. */
-[data-screen='wide'] .house-window { zoom: 1.1; left: calc(var(--beside, 0px) / 1.1); }
-[data-screen='wide'] .title, [data-screen='wide'] .legend { zoom: calc(var(--ui, 1) * 0.9 * 1.2); }
-[data-screen='wide'] .roofs { zoom: 1.2; }
-/* search box and home button a tenth larger; the compass stays the size of the home button */
-[data-screen='wide'] #home, [data-screen='wide'] #compass, [data-screen='wide'] .search { zoom: 1.1; }
+/* A large computer screen: name, symbol key and roof count a tenth larger. */
+[data-screen='wide'] .house-window { zoom: 1.05; left: calc(var(--beside, 0px) / 1.05); }
+[data-screen='wide'] .title, [data-screen='wide'] .legend { zoom: calc(var(--ui, 1) * 0.9 * 1.1); }
+[data-screen='wide'] .roofs { zoom: 1.1; }
+/* search box and home button a twentieth larger; the compass stays the size of the home button */
+[data-screen='wide'] #home, [data-screen='wide'] #compass, [data-screen='wide'] .search { zoom: 1.05; }
 /* the summary as wide as the search box and home button above it, edges in line */
 [data-screen='wide'] .summary {
-  zoom: 1.25; width: 316.8px; /* 396 on screen */
-  top: calc((158px + env(safe-area-inset-top)) / 1.25); right: calc((17.6px + env(safe-area-inset-right)) / 1.25);
+  zoom: 1.125; width: 336px; /* 378 on screen */
+  top: calc((152px + env(safe-area-inset-top)) / 1.125); right: calc((16.8px + env(safe-area-inset-right)) / 1.125);
 }
 /* folded to its button: under the larger compass too, and in line with it */
 [data-screen='wide'] .summary-button {
-  /* as large as the closed symbol key: 137x43 on screen, with the same size of words */
-  zoom: 1.08; width: 127px; min-height: 40px; padding: 0; font-size: 18px;
-  top: calc((158px + env(safe-area-inset-top)) / 1.08); right: calc((17.6px + env(safe-area-inset-right)) / 1.08);
+  /* as large as the closed symbol key: 126x40 on screen, with the same size of words */
+  zoom: 0.99; width: 127px; min-height: 40px; padding: 0; font-size: 18px;
+  top: calc((152px + env(safe-area-inset-top)) / 0.99); right: calc((16.8px + env(safe-area-inset-right)) / 0.99);
 }
