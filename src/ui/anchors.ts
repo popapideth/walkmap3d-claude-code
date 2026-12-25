@@ -84,12 +84,18 @@ export function pickHouse(
   return seen?.id ?? beside?.id ?? null;
 }
 
-/** The view that shows this house, close up, at `focus` on the screen. */
-export function flyTo(a: Anchor, p: Params, aspect: number, focus: Ndc): State {
+/**
+ * The view that shows this house, close up, at `focus` on the screen. Kept within the map's limits,
+ * unless that would leave the house where `covered` says something is on top of it.
+ */
+export function flyTo(a: Anchor, p: Params, aspect: number, focus: Ndc, covered?: (at: Ndc) => boolean): State {
   const s = { t: FLY_T, x: 0, z: 0 };
   // Where the line of sight through `focus` passes 1 unit above the ground, about mid house.
   const { position } = pose(s, p);
   const dir = rayThrough(s, p, focus.nx, focus.ny, aspect);
   const k = (1 - position.y) / dir[1];
-  return clampState({ t: s.t, x: a.x - dir[0] * k, z: a.z - (position.z + dir[2] * k) }, p, aspect);
+  const exact = { t: s.t, x: a.x - dir[0] * k, z: a.z - (position.z + dir[2] * k) };
+  const kept = clampState(exact, p, aspect);
+  const at = covered && project(kept, p, aspect, { x: a.x, y: 1, z: a.z });
+  return covered && (!at || covered(at)) ? exact : kept;
 }

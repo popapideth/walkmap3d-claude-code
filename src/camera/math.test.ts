@@ -160,3 +160,20 @@ describe('project', () => {
     expect(project(S, P, A, { x: 0, y: 0, z: 2000 })).toBeNull();
   });
 });
+
+describe('a view that was flown past the limits', () => {
+  const out = { t: 0.85, x: 0, z: LAND_END_Z + 10 };
+  const centre = { nx: 0, ny: 0 };
+  it('does not jump back when dragged or zoomed in', () => {
+    expect(panBy(out, P, centre, centre, A).z).toBeCloseTo(out.z);
+    expect(zoomAt(out, P, 1, 0, 0, A).z).toBeGreaterThan(clampState({ ...out, t: 1 }, P, A).z);
+  });
+  it('cannot be dragged further out, and can be dragged back', () => {
+    expect(panBy(out, P, centre, { nx: 0, ny: 0.3 }, A).z).toBeCloseTo(out.z);
+    expect(panBy(out, P, centre, { nx: 0, ny: -0.3 }, A).z).toBeLessThan(out.z);
+  });
+  it('comes back within the limits when zoomed out', () => {
+    const next = zoomAt(out, P, 0.4, 0, 0, A);
+    expect(next).toEqual(clampState(next, P, A));
+  });
+});

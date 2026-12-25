@@ -6,7 +6,9 @@ import type { MapData } from './map/types.ts';
 import { validateMap } from './map/validate.ts';
 import { buildScene } from './scene.ts';
 import { arrange } from './map/arrange.ts';
-import { houseAnchors, pickHouse } from './ui/anchors.ts';
+import { flyTo, houseAnchors, pickHouse } from './ui/anchors.ts';
+import { search } from './ui/search.ts';
+import { covered, createSearchBox, focusFor } from './ui/search-box.ts';
 import { createLayer } from './ui/labels.ts';
 import { mockSource } from './data/mock.ts';
 import { createHouseWindow } from './ui/house-window.ts';
@@ -63,6 +65,24 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     dirty = true;
   };
 
+  const searchBox = createSearchBox(document.querySelector<HTMLElement>('#left')!, (q) => search(q, drawn, source), {
+    found(ids) {
+      layer.setFound(ids);
+      dirty = true;
+    },
+    choose(id) {
+      const a = anchors.find((x) => x.id === id);
+      if (!a) return;
+      select(id);
+      goal = { kind: 'view', to: flyTo(a, params, aspect(), focusFor(innerWidth, innerHeight), covered(innerWidth, innerHeight)) };
+      atHome = false;
+    },
+    clear() {
+      layer.setFound([]);
+      dirty = true;
+    },
+  });
+
   attachControls(canvas, {
     tap(px, py) {
       select(layer.labelAt(px, py) ?? pickHouse(anchors, state, params, innerWidth, innerHeight, px, py));
@@ -86,6 +106,8 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   });
 
   document.querySelector('#home')!.addEventListener('click', () => {
+    searchBox.clear();
+    select(null);
     goal = { kind: 'view', to: homeState(aspect()) };
     atHome = true;
   });

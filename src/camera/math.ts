@@ -96,8 +96,10 @@ const onMap = (g: { x: number; z: number } | null): g is { x: number; z: number 
 /**
  * Keeps the screen on the village: the more of it is visible, the less the view can move.
  * 1.12 is how far the screen reaches above the target, per unit of view height.
+ * `from`: where the view is now. A view flown past a limit (to show a house beside the window) is not
+ * pulled back by the next drag; it just cannot go any further out.
  */
-export function clampState(s: State, p: Params, aspect: number): State {
+export function clampState(s: State, p: Params, aspect: number, from?: State): State {
   const t = clamp(s.t, 0, 1);
   const viewH = Math.exp(lerp(Math.log(p.viewH0), Math.log(p.viewH1), t));
   const x = Math.max(0, BOUNDS.x - (viewH * aspect) / 2);
@@ -108,7 +110,10 @@ export function clampState(s: State, p: Params, aspect: number): State {
   // Down to where the bottom of the screen meets the end of the land, and no further.
   const reach = screenToGround({ t, x: 0, z: 0 }, p, 0, -1, aspect)!.z;
   const zMax = Math.max(HOME.z, LAND_END_Z - reach);
-  return { t, x: clamp(s.x, -x, right), z: clamp(s.z, zMin, zMax) };
+  const [fx, fz] = from ? [from.x, from.z] : [s.x, s.z];
+  const within = (v: number, lo: number, hi: number, was: number) =>
+    clamp(v, from ? Math.min(lo, was) : lo, from ? Math.max(hi, was) : hi);
+  return { t, x: within(s.x, -x, right, fx), z: within(s.z, zMin, zMax, fz) };
 }
 
 /** Change zoom while the ground point under the pointer stays put. */
@@ -116,9 +121,11 @@ export function zoomAt(s: State, p: Params, newT: number, nx: number, ny: number
   const next = { ...s, t: clamp(newT, 0, 1) };
   const a = screenToGround(s, p, nx, ny, aspect);
   const b = screenToGround(next, p, nx, ny, aspect);
+  // Zooming out brings a flown-past view back within the limits.
+  const from = next.t >= s.t ? s : undefined;
   // Sky, or ground far beyond the map: a tiny move there is a huge distance, so zoom in place.
-  if (!onMap(a) || !b) return clampState(next, p, aspect);
-  return clampState({ t: next.t, x: s.x + a.x - b.x, z: s.z + a.z - b.z }, p, aspect);
+  if (!onMap(a) || !b) return clampState(next, p, aspect, from);
+  return clampState({ t: next.t, x: s.x + a.x - b.x, z: s.z + a.z - b.z }, p, aspect, from);
 }
 
 export function panBy(s: State, p: Params, from: Ndc, to: Ndc, aspect: number): State {
@@ -131,7 +138,7 @@ export function panBy(s: State, p: Params, from: Ndc, to: Ndc, aspect: number): 
     b = screenToGround(s, p, to.nx - from.nx, ny + to.ny - from.ny, aspect);
   }
   if (!a || !b) return s;
-  return clampState({ t: s.t, x: s.x + a.x - b.x, z: s.z + a.z - b.z }, p, aspect);
+  return clampState({ t: s.t, x: s.x + a.x - b.x, z: s.z + a.z - b.z }, p, aspect, s);
 }
 
 /** Opening view: the school and the middle of the village on wide screens, the school on tall ones. */
