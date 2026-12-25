@@ -281,7 +281,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 .roofs strong { font-size: 26px; }
 .roofs .icon { width: 31px; height: 31px; }
 @media (max-width: 700px) {
-  .roofs { font-size: clamp(14.4px, 4.5vw, 17.5px); }
+  .roofs { font-size: clamp(13px, 4.05vw, 15.75px); }
   .roofs strong { font-size: 1.33em; }
   .roofs .icon { width: 1.6em; height: 1.6em; }
 }
