@@ -289,3 +289,30 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 @media (max-width: 1000px) {
   .off-screen { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
+
+/*
+ * A phone on its side (the user's choice): the window takes the whole height on the right, with a
+ * smaller head, so that the members show without scrolling.
+ */
+@media (max-height: 499px) and (orientation: landscape) {
+  .house-window {
+    top: 0; right: 0; bottom: 0; left: auto; translate: none; width: 320px; height: auto; max-height: none;
+    border-radius: 16px 0 0 16px; padding-right: env(safe-area-inset-right); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .house-window .head { padding: 4px 4px 2px 12px; }
+  .house-window .name { padding: 2px 10px; font-size: 17px; }
+  .house-window .name .icon { width: 26px; height: 26px; }
+  .house-window .body { padding: 2px 12px 10px; }
+  .house-window .kinds, .house-window .body > .badge { margin-bottom: 4px; }
+  .house-window .count .icon, .house-window .members .icon { width: 22px; height: 22px; }
+  .house-window .total { margin-bottom: 4px; padding-bottom: 4px; font-size: 22px; }
+  .house-window .members { margin-bottom: 4px; }
+  .house-window .member { gap: 8px; margin-bottom: 6px; padding: 6px 10px; }
+  .house-window .member > .icon { width: 40px; height: 40px; }
+}
+
+/* The narrowest phones: the name breaks into two lines rather than run under the search button. */
+@media (max-width: 389px) and (orientation: portrait) {
+  .title { max-width: calc(100vw - 148px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  .title h1 { text-wrap: balance; }
+}

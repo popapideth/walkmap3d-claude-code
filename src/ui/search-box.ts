@@ -20,9 +20,11 @@ const HOUSE_MIN = 270;
 
 /** The middle of the part of the screen the house window leaves free: where to fly a house to. */
 export function focusFor(width: number, height: number): Ndc {
+  // A phone on its side keeps the window docked on the right, at full height.
+  if (height < 500 && width > height) {
+    return { nx: width > NARROW ? (LEFT + width - WINDOW) / width - 1 : -CARD / width, ny: 0 };
+  }
   if (width <= NARROW) return { nx: 0, ny: 1 - (TOP + ABOVE_SHEET * height) / height };
-  // A phone on its side keeps the window docked on the right.
-  if (height < 500) return { nx: (LEFT + width - WINDOW) / width - 1, ny: 0 };
   // A computer: the house and the window beside it, together in the middle.
   const x = Math.max(HOUSE_MIN, width / 2 - (CARD + GAP) / 2);
   return { nx: (2 * x) / width - 1, ny: 0 };
