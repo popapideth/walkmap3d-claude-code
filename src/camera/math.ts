@@ -116,6 +116,20 @@ export function clampState(s: State, p: Params, aspect: number, from?: State): S
   return { t, x: within(s.x, -x, right, fx), z: within(s.z, zMin, zMax, fz) };
 }
 
+/**
+ * Moves the view just enough not to show past either end of the land: the cut edge below, the sky above.
+ * `bottom`, `top`: the part of the screen that can be seen (ny), when something covers the rest.
+ */
+export function onLand(s: State, p: Params, aspect: number, bottom = -1, top = 1): State {
+  const at = { t: s.t, x: 0, z: 0 };
+  const max = Math.max(HOME.z, LAND_END_Z - screenToGround(at, p, 0, bottom, aspect)!.z);
+  const far = screenToGround(at, p, 0, top, aspect);
+  // Far out some sky always shows: there, go by how far the map may be dragged.
+  const dragged = clampState({ ...at, z: -Infinity }, p, aspect).z;
+  const min = far ? Math.min(dragged, LAND_EDGE_Z - far.z) : dragged;
+  return { ...s, z: Math.min(max, Math.max(min, s.z)) };
+}
+
 /** Change zoom while the ground point under the pointer stays put. */
 export function zoomAt(s: State, p: Params, newT: number, nx: number, ny: number, aspect: number): State {
   const next = { ...s, t: clamp(newT, 0, 1) };

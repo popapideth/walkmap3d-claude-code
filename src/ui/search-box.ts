@@ -11,7 +11,7 @@ const LEFT = 312;
 const WINDOW = 412;
 /** Height of the name and search box on a narrow screen, and the share the window leaves free. */
 const TOP = 150;
-const ABOVE_SHEET = 0.4;
+export const ABOVE_SHEET = 0.4;
 
 /** The middle of the part of the screen the house window leaves free: where to fly a house to. */
 export function focusFor(width: number, height: number): Ndc {
@@ -19,8 +19,11 @@ export function focusFor(width: number, height: number): Ndc {
   return { nx: (LEFT + width - WINDOW) / width - 1, ny: 0 };
 }
 
+/** A phone, upright or on its side. */
+export const isPhone = (width: number, height: number) => width <= NARROW || height < 500;
+
 /** How close a chosen house is shown: the user's choice, one for phones and one for computers. */
-export const selectZoom = (width: number, height: number) => (width <= NARROW || height < 500 ? 0.65 : 0.7);
+export const selectZoom = (width: number, height: number) => (isPhone(width, height) ? 0.65 : 0.7);
 
 /**
  * What to do with what was found. A single match is only gone to when asked for with Enter: "1" is
@@ -37,6 +40,8 @@ type Handlers = {
   dismiss(): void;
   /** Houses to light up. */
   found(ids: string[]): void;
+  /** Several houses are listed, down to this height on screen: show where they all are. */
+  several(ids: string[], listBottom: number): void;
   /** Fly to this house and open its window. */
   choose(id: string): void;
   clear(): void;
@@ -68,8 +73,9 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     unfold(true);
     input.focus();
   });
-  /** Back to the button, keeping what was typed, the list and the lights. */
+  /** Puts the list away (and on a phone the box), keeping what was typed and the lights. */
   const collapse = () => {
+    results.hidden = true;
     unfold(false);
     input.blur();
   };
@@ -110,6 +116,7 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     if (hits.some((h) => h.note.startsWith('ตรง '))) head.append(el('span', 'badge', 'ข้อมูลสมมติ'));
     results.replaceChildren(head, list);
     results.hidden = false;
+    if (hits.length > 1) on.several(hits.map((h) => h.houseId), results.getBoundingClientRect().bottom);
     // chosen at once, but the list is filled so that coming back to the box shows this search
     if (step.kind === 'choose') choose(step.id);
   };

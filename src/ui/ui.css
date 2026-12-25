@@ -52,7 +52,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 
 @media (max-width: 700px) {
   .house-window {
-    top: auto; right: 0; bottom: 0; left: 0; width: auto; max-height: 60%;
+    /* always this tall: what lies behind it may be past the end of the land */
+    top: auto; right: 0; bottom: 0; left: 0; width: auto; height: 60%; max-height: none;
     border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom);
   }
 }
@@ -161,3 +162,30 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 .summary li i { width: 10px; height: 10px; flex: none; border-radius: 50%; }
 .summary li strong { margin-left: auto; white-space: nowrap; }
 .summary .badge { margin: 8px 0 0; }
+
+/* Computers: the symbol key is as wide as the name above it, with pictures and words to match. */
+@media (min-width: 701px) and (min-height: 500px) {
+  #left { width: max-content; }
+  .title, .legend { align-self: stretch; }
+  .legend { font-size: 16px; }
+  .legend summary { padding: 10px 14px 6px; font-size: 18px; }
+  .legend ul { padding-bottom: 10px; }
+  .legend li { gap: 12px; padding: 3px 0; }
+  .legend .icon { width: 32px; height: 32px; }
+}
+
+/* Found houses that are off the screen, by side. Beside the roof count. */
+.off-screen {
+  position: fixed; bottom: calc(12px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; white-space: nowrap;
+}
+.off-screen span { padding: 4px 10px; border-radius: 99px; background: #fffffff0; }
+.off-screen button {
+  min-height: 44px; padding: 0 12px; border: 1px solid #b45309; border-radius: 12px; background: #fde047;
+  box-shadow: 0 2px 8px #0003; color: inherit; font: inherit; cursor: pointer;
+}
+@media (max-width: 700px) {
+  .off-screen { left: auto; right: calc(8px + env(safe-area-inset-right)); transform: none; gap: 4px; font-size: 13px; }
+  .off-screen span { display: none; }
+  .off-screen button { padding: 0 8px; }
+}

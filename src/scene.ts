@@ -6,6 +6,7 @@ import { bankZ, nearBank, RIVER_WIDTH, TREE_STRIP } from './map/river.ts';
 import { castShadows, villageDetail } from './models/detail.ts';
 import { mergeByColour } from './models/merge.ts';
 import { ribbon } from './models/ribbon.ts';
+import { STAR_COLOUR, starPoints } from './models/star.ts';
 import { hasModel, styledHouses, villageModels } from './models/village.ts';
 import { MAIN_ROAD_NAME, type House, type HouseType, type Landmark, type MapData } from './map/types.ts';
 
@@ -29,10 +30,12 @@ const villageRight = (z: number) => 101 + (LAND_END_Z - z) * 0.157;
 const LAND_LEFT = -420;
 const landRight = (_z: number) => 420;
 const LAND_DEPTH = 3;
+/** Plain grass past the near limit of the view, so the cut edge does not flash by while the camera moves. */
+const LAND_NEAR = LAND_END_Z + 45;
 
 /** The slab the village stands on: grass on top, earth on the cut sides. */
 function land(far: { x: number; z: number }[]) {
-  const corners = [[LAND_LEFT, LAND_END_Z], [landRight(LAND_END_Z), LAND_END_Z], ...far.map((p) => [p.x, p.z]).reverse()];
+  const corners = [[LAND_LEFT, LAND_NEAR], [landRight(LAND_NEAR), LAND_NEAR], ...far.map((p) => [p.x, p.z]).reverse()];
   const shape = new THREE.Shape(corners.map(([x, z]) => new THREE.Vector2(x, -z)));
   const slab = new THREE.ExtrudeGeometry(shape, { depth: LAND_DEPTH, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -LAND_DEPTH, 0);
   return new THREE.Mesh(slab, [mat('#9ed36a'), mat('#a9784a')]);
@@ -201,7 +204,7 @@ function houses(list: House[]) {
   return [walls, roofs];
 }
 
-/** Gold ring = village head, yellow gem = health volunteer. Stand-ins for the real symbols. */
+/** Over the roof: gold crown = village head, yellow star = health volunteer. */
 function markers(list: House[]) {
   const group = new THREE.Group();
   const add = (h: House, geometry: THREE.BufferGeometry, colour: string, y: number) => {
@@ -210,10 +213,11 @@ function markers(list: House[]) {
     mesh.position.set(x, y, z);
     group.add(mesh);
   };
-  const star = new THREE.OctahedronGeometry(0.6);
+  const outline = new THREE.Shape(starPoints(0.95, 0.43).map(([x, y]) => new THREE.Vector2(x, y)));
+  const star = new THREE.ExtrudeGeometry(outline, { depth: 0.35, bevelEnabled: false }).translate(0, 0, -0.17);
   const crown = new THREE.CylinderGeometry(0.9, 0.6, 0.7, 6, 1, true);
   for (const h of list) {
-    if (h.marks.includes('volunteer')) add(h, star, '#ffd21f', 3.8);
+    if (h.marks.includes('volunteer')) add(h, star, STAR_COLOUR, 3.8);
     if (h.marks.includes('village_head')) add(h, crown, '#ffb000', 5);
   }
   return group;

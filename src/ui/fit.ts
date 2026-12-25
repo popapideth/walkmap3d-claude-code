@@ -1,0 +1,103 @@
+/** Which view shows a chosen house, or all the houses a search found. */
+import { onLand, project, screenToGround, type Ndc, type Params, type State } from '../camera/math.ts';
+import { flyTo, type Anchor } from './anchors.ts';
+import { ABOVE_SHEET, focusFor, isPhone, NARROW, selectZoom } from './search-box.ts';
+
+/** The chosen house in the middle of what its window leaves free, without showing the end of the land. */
+export function houseView(a: Anchor, p: Params, width: number, height: number): State {
+  // On a narrow screen the land may end behind the window. 20 px lower: its corners are round.
+  const bottom = width <= NARROW ? 1 - 2 * (ABOVE_SHEET + 20 / height) : -1;
+  return onLand(flyTo(a, p, width / height, focusFor(width, height), selectZoom(width, height)), p, width / height, bottom);
+}
+
+export type Rect = { left: number; top: number; right: number; bottom: number };
+
+/** What lies over the map while several houses are listed, down to `listBottom`. */
+export function coveredBy(width: number, height: number, listBottom: number): Rect[] {
+  if (width <= NARROW) {
+    return [
+      { left: 0, top: 0, right: width, bottom: listBottom }, // name and list
+      { left: width - 80, top: 0, right: width, bottom: 220 }, // compass and buttons
+      { left: 0, top: height - 60, right: width, bottom: height }, // roof count
+    ];
+  }
+  return [
+    { left: 0, top: 0, right: 275, bottom: isPhone(width, height) ? 145 : 530 }, // name and symbol key
+    { left: width - 380, top: 0, right: width, bottom: listBottom },
+    { left: width - 80, top: 0, right: width, bottom: 220 },
+    { left: 0, top: height - 60, right: 265, bottom: height },
+  ];
+}
+
+/** Room kept round the middle of a house, for its walls and its number. */
+const ROOM = { x: 24, y: 28 };
+/** Places on the screen to try for the middle of the group, the best first. */
+const MIDDLES = [0, 0.1, -0.1, 0.2, -0.2, 0.3].flatMap((nx) => [-0.1, -0.2, 0, -0.3, 0.1, -0.5, 0.3].map((ny) => ({ nx, ny })));
+
+/** The closest view with none of these houses covered or off the screen. null = too far apart for this screen. */
+export function fitView(houses: Anchor[], p: Params, width: number, height: number, covers: Rect[], closest = selectZoom(width, height)): State | null {
+  const aspect = width / height;
+  // On a narrow screen the list covers the top, so the river's far side may lie behind it.
+  const top = width <= NARROW ? 1 - (2 * covers[0].bottom) / height : 1;
+  const mean = (of: (a: Anchor) => number) => houses.reduce((sum, a) => sum + of(a), 0) / houses.length;
+  const spots = (s: State) => houses.map((a) => project(s, p, aspect, { x: a.x, y: 1, z: a.z }));
+  const clear = (n: Ndc | null) => {
+    if (!n) return false;
+    const [x, y] = [((n.nx + 1) / 2) * width, ((1 - n.ny) / 2) * height];
+    return x > ROOM.x && x < width - ROOM.x && y > ROOM.y && y < height - ROOM.y && !covers.some(
+      (c) => x > c.left - ROOM.x && x < c.right + ROOM.x && y > c.top - ROOM.y && y < c.bottom + ROOM.y,
+    );
+  };
+  for (let t = closest; t > -0.001; t -= 0.02) {
+    for (const middle of MIDDLES) {
+      let s: State = { t: Math.max(0, t), x: mean((a) => a.x), z: mean((a) => a.z) };
+      // Far things look smaller, so the middle on the ground is not the middle on screen: a few steps get there.
+      for (let i = 0; i < 4; i++) {
+        const seen = spots(s).filter((n) => n !== null);
+        if (!seen.length) break;
+        const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
+        const is = screenToGround(s, p, mid(seen.map((n) => n.nx)), mid(seen.map((n) => n.ny)), aspect);
+        const want = screenToGround(s, p, middle.nx, middle.ny, aspect);
+        if (!is || !want) break;
+        s = onLand({ t: s.t, x: s.x + is.x - want.x, z: s.z + is.z - want.z }, p, aspect, -1, top);
+      }
+      const seen = spots(s);
+      if (seen.every(clear)) return s;
+      // Wider than the screen, wherever its middle is: go further out at once.
+      const wide = (v: number[]) => Math.max(...v) - Math.min(...v) > 2;
+      if (seen.every((n) => n !== null) && (wide(seen.map((n) => n.nx)) || wide(seen.map((n) => n.ny)))) break;
+    }
+  }
+  return null;
+}
+
+/** All the found houses, or, when they are too far apart, the first one from as far out as leaves it in the clear. */
+export function groupView(houses: Anchor[], p: Params, width: number, height: number, covers: Rect[]): State {
+  const all = fitView(houses, p, width, height, covers);
+  if (all) return all;
+  const last = selectZoom(width, height);
+  for (let t = 0; t < last; t += 0.1) {
+    const s = fitView(houses.slice(0, 1), p, width, height, covers, t);
+    if (s) return s;
+  }
+  return fitView(houses.slice(0, 1), p, width, height, covers) ?? houseView(houses[0], p, width, height);
+}
+
+export type Side = 'left' | 'up' | 'down' | 'right';
+
+/** The houses outside the screen, grouped by the side they are on, the nearest first. */
+export function offScreen(houses: Anchor[], s: State, p: Params, width: number, height: number) {
+  const sides: Record<Side, { a: Anchor; far: number }[]> = { left: [], up: [], down: [], right: [] };
+  for (const a of houses) {
+    const n = project(s, p, width / height, { x: a.x, y: 1, z: a.z });
+    if (!n) sides.down.push({ a, far: Infinity }); // behind the camera
+    else {
+      const [x, y] = [Math.abs(n.nx) - 1, Math.abs(n.ny) - 1];
+      if (x <= 0 && y <= 0) continue;
+      sides[x >= y ? (n.nx < 0 ? 'left' : 'right') : n.ny < 0 ? 'down' : 'up'].push({ a, far: Math.max(x, y) });
+    }
+  }
+  return (Object.keys(sides) as Side[])
+    .filter((side) => sides[side].length)
+    .map((side) => ({ side, houses: sides[side].sort((a, b) => a.far - b.far).map(({ a }) => a) }));
+}

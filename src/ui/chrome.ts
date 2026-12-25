@@ -2,6 +2,7 @@
 import type { MapData } from '../map/types.ts';
 import { el } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
+import { isPhone } from './search-box.ts';
 
 /** Temple, bank and school are landmarks, so every entry in `houses` is a roof to count. */
 export const roofCount = (map: MapData) => map.houses.length;
@@ -12,6 +13,9 @@ export const LEGEND: [IconName, string][] = [
   ['salon', 'ร้านเสริมสวย'],
 ];
 
+/** The key starts folded on a phone, where it would cover the school. */
+export const legendOpen = (width: number, height: number) => !isPhone(width, height);
+
 export function mountChrome(root: HTMLElement, map: MapData) {
   const head = el('header', 'title');
   head.append(
@@ -20,8 +24,8 @@ export function mountChrome(root: HTMLElement, map: MapData) {
     el('p', '', 'โรงพยาบาลส่งเสริมสุขภาพตำบลท่าชัย'),
   );
 
-  // Starts folded: open, it would cover the school in the opening view.
   const legend = el('details', 'legend');
+  legend.open = legendOpen(innerWidth, innerHeight);
   const list = el('ul');
   for (const [name, label] of LEGEND) {
     const item = el('li');

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { applyPose } from './camera/apply.ts';
-import { DEFAULTS, homeState, panBy, zoomAt, type Ndc, type State } from './camera/math.ts';
+import { DEFAULTS, homeState, onLand, panBy, zoomAt, type Ndc, type State } from './camera/math.ts';
 import { attachControls } from './controls.ts';
 import type { MapData } from './map/types.ts';
 import { validateMap } from './map/validate.ts';
@@ -10,7 +10,9 @@ import { flyTo, houseAnchors, pickHouse, type Anchor } from './ui/anchors.ts';
 import { search } from './ui/search.ts';
 import { mountChrome } from './ui/chrome.ts';
 import { mountSummary } from './ui/summary.ts';
-import { createSearchBox, focusFor, selectZoom } from './ui/search-box.ts';
+import { createSearchBox, isPhone } from './ui/search-box.ts';
+import { coveredBy, groupView, houseView, offScreen } from './ui/fit.ts';
+import { createOffScreen } from './ui/off-screen.ts';
 import { createLayer } from './ui/labels.ts';
 import { mockSource } from './data/mock.ts';
 import { createHouseWindow } from './ui/house-window.ts';
@@ -49,8 +51,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   let atHome = true;
   /** The chosen house, until the user moves the map: it stays in the middle if the screen changes shape. */
   let kept: Anchor | null = null;
-  const viewOf = (a: Anchor) =>
-    flyTo(a, params, aspect(), focusFor(innerWidth, innerHeight), selectZoom(innerWidth, innerHeight));
+  const viewOf = (a: Anchor) => houseView(a, params, innerWidth, innerHeight);
   let dirty = true;
   let showZoom = (_t: number) => {};
 
@@ -59,8 +60,19 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   const layer = createLayer(document.querySelector<HTMLElement>('#overlay')!, anchors);
   const source = mockSource(map);
   let windowOpen = false;
+  /** The houses the last search found. */
+  let found: Anchor[] = [];
+  /** Several of them are being shown, so the summary makes room. */
+  let several = false;
   const select = (id: string | null) => {
     if (id !== kept?.id) kept = null;
+    if (id) several = false;
+    if (!id && windowOpen) {
+      // On a phone the land may have ended behind the window that is going away.
+      const now = goal?.kind === 'view' ? goal.to : state;
+      const to = onLand(now, params, aspect());
+      if (to.z !== now.z) goal = { kind: 'view', to };
+    }
     windowOpen = id !== null;
     layer.setSelected(id);
     if (id) houseWindow.open(id);
@@ -89,24 +101,46 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   const summary = mountSummary(document.body, source, () => {
     select(null);
     searchBox.collapse();
-    left.querySelector('details')!.open = false;
+    if (isPhone(innerWidth, innerHeight)) key.open = false;
   });
   left.addEventListener('pointerdown', () => summary.fold());
   left.addEventListener('focusin', () => summary.fold());
   mountChrome(left, map);
+  const key = left.querySelector('details')!;
   const searchBox = createSearchBox(left, (q) => search(q, drawn, source), {
     dismiss() {
       select(null);
     },
     found(ids) {
-      layer.setFound(ids);
+      setFound(ids);
+    },
+    several(ids, listBottom) {
+      const houses = anchors.filter((a) => ids.includes(a.id));
+      const covers = coveredBy(innerWidth, innerHeight, listBottom);
+      fly(groupView(houses, params, innerWidth, innerHeight, covers));
+      several = true;
       dirty = true;
     },
     choose: go,
     clear() {
-      layer.setFound([]);
-      dirty = true;
+      setFound([]);
     },
+  });
+  const setFound = (ids: string[]) => {
+    found = anchors.filter((a) => ids.includes(a.id));
+    several = false;
+    layer.setFound(ids);
+    dirty = true;
+  };
+  const fly = (to: State) => {
+    kept = null;
+    goal = { kind: 'view', to };
+    atHome = false;
+  };
+  /** Bring a found house to the middle of the screen without opening it. */
+  const pointTo = createOffScreen(document.body, (a) => {
+    searchBox.collapse();
+    fly(onLand(flyTo(a, params, aspect(), { nx: 0, ny: -0.1 }, state.t), params, aspect()));
   });
 
   attachControls(canvas, {
@@ -191,7 +225,8 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     applyPose(camera, state, params, innerWidth, innerHeight);
     renderer.render(scene, camera);
     layer.update(state, params, innerWidth, innerHeight);
-    summary.update(innerWidth, innerHeight, state.t, windowOpen);
+    pointTo(windowOpen ? [] : offScreen(found, state, params, innerWidth, innerHeight));
+    summary.update(innerWidth, innerHeight, state.t, windowOpen || several);
     showZoom(state.t);
   });
 

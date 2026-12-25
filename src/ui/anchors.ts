@@ -83,8 +83,8 @@ export function pickHouse(
 }
 
 /**
- * The view at zoom `t` that puts this house at `focus` on the screen. Not held inside the map's
- * limits: a house at the edge of the village has to be in the middle too.
+ * The view at zoom `t` that puts this house at `focus` on the screen, even past the end of the land:
+ * see `onLand`.
  */
 export function flyTo(a: Anchor, p: Params, aspect: number, focus: Ndc, t: number): State {
   const s = { t, x: 0, z: 0 };
