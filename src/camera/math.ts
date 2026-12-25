@@ -59,17 +59,35 @@ export function pose(s: State, p: Params) {
   };
 }
 
-/** Ground point drawn at a screen position (nx, ny in -1..1, ny up). null = sky. */
-export function screenToGround(s: State, p: Params, nx: number, ny: number, aspect: number) {
-  const { fov, pitch, shift, position } = pose(s, p);
+/** Direction of the line of sight through a screen position (nx, ny in -1..1, ny up), as [x, y, z]. */
+export function rayThrough(s: State, p: Params, nx: number, ny: number, aspect: number) {
+  const { fov, pitch, shift } = pose(s, p);
   const h = Math.tan(rad(fov / 2));
   const up = (ny - 2 * shift) * h;
   const sin = Math.sin(rad(pitch));
   const cos = Math.cos(rad(pitch));
-  const dirY = -sin + up * cos;
+  return [nx * h * aspect, -sin + up * cos, -cos - up * sin];
+}
+
+/** Ground point drawn at a screen position. null = sky. */
+export function screenToGround(s: State, p: Params, nx: number, ny: number, aspect: number) {
+  const { position } = pose(s, p);
+  const [dirX, dirY, dirZ] = rayThrough(s, p, nx, ny, aspect);
   if (dirY > -1e-6) return null;
   const k = position.y / -dirY;
-  return { x: position.x + k * nx * h * aspect, z: position.z + k * (-cos - up * sin) };
+  return { x: position.x + k * dirX, z: position.z + k * dirZ };
+}
+
+/** Where a point is drawn, the other way round from screenToGround. null = behind the camera. */
+export function project(s: State, p: Params, aspect: number, at: { x: number; y: number; z: number }): Ndc | null {
+  const { fov, pitch, shift, position } = pose(s, p);
+  const h = Math.tan(rad(fov / 2));
+  const sin = Math.sin(rad(pitch));
+  const cos = Math.cos(rad(pitch));
+  const [dx, dy, dz] = [at.x - position.x, at.y - position.y, at.z - position.z];
+  const depth = -dy * sin - dz * cos;
+  if (depth <= 0) return null;
+  return { nx: dx / (depth * h * aspect), ny: (dy * cos - dz * sin) / (depth * h) + 2 * shift };
 }
 
 const onMap = (g: { x: number; z: number } | null): g is { x: number; z: number } =>

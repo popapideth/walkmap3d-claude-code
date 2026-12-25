@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULTS as P, LAND_EDGE_Z, LAND_END_Z, clampState, homeState, mapToWorld, panBy, pose, screenToGround, wheelDelta, zoomAt } from './math.ts';
+import { DEFAULTS as P, LAND_EDGE_Z, LAND_END_Z, clampState, homeState, mapToWorld, panBy, pose, project, screenToGround, wheelDelta, zoomAt } from './math.ts';
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const S = { t: 0, x: 0, z: 26 };
@@ -141,5 +141,22 @@ describe('wheelDelta', () => {
 describe('defaults', () => {
   it('uses the values the user chose', () => {
     expect(P).toEqual({ fov0: 45, fov1: 12, pitch0: 32, pitch1: 25, viewH0: 76, viewH1: 23, lift: 0.12 });
+  });
+});
+
+describe('project', () => {
+  it('is the inverse of screenToGround', () => {
+    for (const t of [0, 0.5, 1]) {
+      const s = { t, x: 7, z: -3 };
+      for (const [nx, ny] of [[0, 0], [0.6, -0.4], [-0.9, 0.1]]) {
+        const g = screenToGround(s, P, nx, ny, A)!;
+        const back = project(s, P, A, { x: g.x, y: 0, z: g.z })!;
+        expect(back.nx).toBeCloseTo(nx, 6);
+        expect(back.ny).toBeCloseTo(ny, 6);
+      }
+    }
+  });
+  it('gives nothing for a point behind the camera', () => {
+    expect(project(S, P, A, { x: 0, y: 0, z: 2000 })).toBeNull();
   });
 });
