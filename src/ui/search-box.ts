@@ -20,7 +20,7 @@ export function focusFor(width: number, height: number): Ndc {
 }
 
 /** How close a chosen house is shown: the user's choice, one for phones and one for computers. */
-export const selectZoom = (width: number, height: number) => (width <= NARROW || height < 500 ? 0.5 : 0.7);
+export const selectZoom = (width: number, height: number) => (width <= NARROW || height < 500 ? 0.65 : 0.7);
 
 /**
  * What to do with what was found. A single match is only gone to when asked for with Enter: "1" is

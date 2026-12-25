@@ -84,6 +84,16 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 
 .search-open { display: none; }
 
+/* Wide screens: the search box stands beside the home button, and the house window starts below it. */
+@media (min-width: 701px) {
+  .search {
+    position: fixed; top: calc(18px + env(safe-area-inset-top)); right: calc(76px + env(safe-area-inset-right)); width: 300px;
+  }
+  .house-window { top: calc(76px + env(safe-area-inset-top)); max-height: calc(100% - 92px); }
+  /* The list of results drops over the compass, the summary and the house window. */
+  #left:has(.results:not([hidden])) { z-index: 5; }
+}
+
 @media (max-width: 700px) {
   #left { right: 76px; width: auto; }
   /* Beside the home button, the same height. */

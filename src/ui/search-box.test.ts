@@ -9,9 +9,9 @@ import { focusFor, nextStep, selectZoom } from './search-box.ts';
 const anchors = houseAnchors(arrange(data as unknown as MapData));
 
 describe('a chosen house', () => {
-  it('is shown at 0.5 on a phone and 0.7 on a computer', () => {
-    expect(selectZoom(390, 844)).toBe(0.5);
-    expect(selectZoom(844, 390)).toBe(0.5); // a phone held sideways
+  it('is shown at 0.65 on a phone and 0.7 on a computer', () => {
+    expect(selectZoom(390, 844)).toBe(0.65);
+    expect(selectZoom(844, 390)).toBe(0.65); // a phone held sideways
     expect(selectZoom(1280, 720)).toBe(0.7);
     expect(selectZoom(1440, 900)).toBe(0.7);
   });
