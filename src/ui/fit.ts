@@ -16,7 +16,7 @@ export type Rect = { left: number; top: number; right: number; bottom: number };
 const ARROWS = { width: 222, height: 58 };
 
 /** What lies over the map while several houses are listed, down to `listBottom` and `under` px up from the bottom. */
-export function coveredBy(width: number, height: number, listBottom: number, under = 60, arrows = true): Rect[] {
+export function coveredBy(width: number, height: number, listBottom: number, under = 70, arrows = true): Rect[] {
   if (width <= NARROW) {
     return [
       { left: 0, top: 0, right: width, bottom: listBottom }, // name and list
@@ -33,7 +33,7 @@ export function coveredBy(width: number, height: number, listBottom: number, und
       : [{ left: 0, top: 0, right: 310, bottom: 110 }, { left: 0, top: 110, right: 220, bottom: 550 }]),
     { left: width - 380, top: 0, right: width, bottom: listBottom },
     { left: width - 80, top: 0, right: width, bottom: 220 },
-    { left: 0, top: height - 60, right: 265, bottom: height },
+    { left: 0, top: height - 72, right: 360, bottom: height },
   ];
 }
 

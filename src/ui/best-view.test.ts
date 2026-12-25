@@ -27,7 +27,7 @@ describe('bestView', () => {
   it('brings any house an arrow points at wholly into the clear on a phone, list open or folded', () => {
     const bad: string[] = [];
     for (const [w, h] of PHONES) {
-      for (const under of [listCovers(h), 64, 60]) {
+      for (const under of [listCovers(h), 64, 70]) {
         const covers = coveredBy(w, h, 130, under);
         for (const a of anchors) {
           const s = bestView([a], P, w, h, covers, a);

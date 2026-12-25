@@ -252,7 +252,7 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
   const covers = () => {
     const low = !results.hidden && results.classList.contains('many');
     const top = !form.classList.contains('open') ? 80 : (results.hidden || low ? input : results).getBoundingClientRect().bottom;
-    return { top, under: !low ? 60 : results.classList.contains('folded') ? 64 : listCovers(innerHeight) };
+    return { top, under: !low ? 70 : results.classList.contains('folded') ? 64 : listCovers(innerHeight) };
   };
 
   return { clear, cancel, collapse, restore, covers };

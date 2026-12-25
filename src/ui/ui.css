@@ -168,7 +168,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
   .title { padding: 7px 11px; }
   .title h1 { font-size: 16.5px; }
   .title p, .title p:first-of-type { font-size: 12px; }
-  .roofs .wide { display: none; }
   .legend summary { padding: 11px 14px; }
 }
 
@@ -275,4 +274,18 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 /* Computers: the symbol key a tenth smaller (the user's choice). */
 @media (min-width: 701px) and (min-height: 500px) {
   .legend { zoom: calc(var(--ui, 1) * 0.9); }
+}
+
+/* The number of roofs: three tenths larger, shrinking with the screen (the user's choice). */
+.roofs { font-size: 19.5px; white-space: nowrap; }
+.roofs strong { font-size: 26px; }
+.roofs .icon { width: 31px; height: 31px; }
+@media (max-width: 700px) {
+  .roofs { font-size: clamp(16px, 5vw, 19.5px); }
+  .roofs strong { font-size: 1.33em; }
+  .roofs .icon { width: 1.6em; height: 1.6em; }
+}
+/* the arrows stand above it where the two would meet */
+@media (max-width: 1000px) {
+  .off-screen { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
