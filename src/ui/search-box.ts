@@ -64,6 +64,10 @@ export const listCovers = (height: number) => Math.round(height * 0.42);
 export const keyboardHeight = (page: number, shown: number, top: number) => Math.max(0, Math.round(page - shown - top));
 
 type Handlers = {
+  /** The search button of a phone was pressed. */
+  opened(): void;
+  /** The list was folded down to its count, or opened again. */
+  folded(): void;
   /** A new search is showing its results: the house window belongs to an older one. */
   dismiss(): void;
   /** Houses to light up. */
@@ -100,6 +104,7 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
   opener.addEventListener('click', () => {
     unfold(true);
     input.focus();
+    on.opened();
   });
   /** Puts the list away (and on a phone the box), keeping what was typed and the lights. */
   const collapse = () => {
@@ -160,7 +165,9 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
       fold.type = 'button';
       fold.setAttribute('aria-expanded', 'true');
       fold.addEventListener('click', () => {
-        fold.setAttribute('aria-expanded', String(!results.classList.toggle('folded')));
+        const folded = results.classList.toggle('folded');
+        fold.setAttribute('aria-expanded', String(!folded));
+        on.folded();
       });
       head.firstChild!.replaceWith(fold);
       again = {
@@ -237,5 +244,12 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     if (again && again.q === input.value.trim()) again.show();
   };
 
-  return { clear, cancel, collapse, restore };
+  /** On a phone: how far down the top of the map is covered, and how much of its bottom, in px. */
+  const covers = () => {
+    const low = !results.hidden && results.classList.contains('many');
+    const top = !form.classList.contains('open') ? 80 : (results.hidden || low ? input : results).getBoundingClientRect().bottom;
+    return { top, under: !low ? 60 : results.classList.contains('folded') ? 64 : listCovers(innerHeight) };
+  };
+
+  return { clear, cancel, collapse, restore, covers };
 }

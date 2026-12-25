@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import data from '../../public/data/map.json';
 import { mockSource } from '../data/mock.ts';
 import type { MapData } from '../map/types.ts';
-import { search } from './search.ts';
+import { phoneQuery, search } from './search.ts';
 
 const map = data as unknown as MapData;
 const source = mockSource(map);
@@ -87,5 +87,12 @@ describe('where a found house is', () => {
     for (const q of ['อสม', 'ร้านค้า', 'สมมติหนึ่ง']) {
       expect((await where(q)).filter((w) => !w)).toEqual([]);
     }
+  });
+});
+
+describe('phoneQuery', () => {
+  it('takes the name in the symbol key for the village head too', () => {
+    expect(phoneQuery('บ้านผู้ใหญ่บ้าน')).toBe('ผู้ใหญ่บ้าน');
+    expect(phoneQuery('บ้านเลขที่ 42')).toBe('บ้านเลขที่ 42');
   });
 });

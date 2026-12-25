@@ -7,11 +7,11 @@ import { validateMap } from './map/validate.ts';
 import { buildScene } from './scene.ts';
 import { arrange } from './map/arrange.ts';
 import { flyTo, houseAnchors, pickHouse, type Anchor, screenBox } from './ui/anchors.ts';
-import { search } from './ui/search.ts';
+import { phoneQuery, search } from './ui/search.ts';
 import { mountChrome } from './ui/chrome.ts';
 import { mountSummary } from './ui/summary.ts';
 import { createSearchBox, isPhone, dropsSearch, listCovers, NARROW } from './ui/search-box.ts';
-import { coveredBy, groupView, houseView, offScreen } from './ui/fit.ts';
+import { bestView, coveredBy, groupView, houseView, offScreen } from './ui/fit.ts';
 import { createOffScreen } from './ui/off-screen.ts';
 import { createLayer } from './ui/labels.ts';
 import { mockSource } from './data/mock.ts';
@@ -69,16 +69,19 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   let found: Anchor[] = [];
   /** Several of them are being shown, so the summary makes room. */
   let several = false;
+  /** On a phone the land may have ended behind the window or the list that is going away. */
+  const settle = () => {
+    const now = goal?.kind === 'view' ? goal.to : state;
+    const to = onLand(now, params, aspect());
+    if (to.z !== now.z) goal = { kind: 'view', to };
+  };
   const select = (id: string | null) => {
     if (id !== kept?.id) kept = null;
     if (id) several = false;
     if (id && dropsSearch(found.map((a) => a.id), id)) searchBox.clear();
-    if (!id && windowOpen) {
-      // On a phone the land may have ended behind the window that is going away.
-      const now = goal?.kind === 'view' ? goal.to : state;
-      const to = onLand(now, params, aspect());
-      if (to.z !== now.z) goal = { kind: 'view', to };
-    }
+    if (!id && (windowOpen || innerWidth <= NARROW)) settle();
+    // out of the way until the user opens it again
+    if (id && isPhone(innerWidth, innerHeight)) key.open = false;
     windowOpen = id !== null;
     layer.setSelected(id);
     if (id) houseWindow.open(id);
@@ -118,7 +121,14 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   left.addEventListener('focusin', () => summary.fold());
   mountChrome(left, map);
   const key = left.querySelector('details')!;
-  const searchBox = createSearchBox(left, (q) => search(q, drawn, source), {
+  const searchBox = createSearchBox(left, (q) => search(isPhone(innerWidth, innerHeight) ? phoneQuery(q) : q, drawn, source), {
+    opened() {
+      key.open = false;
+    },
+    folded() {
+      settle();
+      dirty = true; // the arrows count again
+    },
     dismiss() {
       select(null);
     },
@@ -144,6 +154,12 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     layer.setFound(ids);
     dirty = true;
   };
+  /** On a phone a found house behind the list or the buttons gets an arrow too. */
+  const hiding = () => {
+    if (innerWidth > NARROW) return [];
+    const { top, under } = searchBox.covers();
+    return coveredBy(innerWidth, innerHeight, top, under, false);
+  };
   const fly = (to: State) => {
     kept = null;
     goal = { kind: 'view', to };
@@ -152,7 +168,15 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   /** Bring a found house to the middle of the screen without opening it. */
   const pointTo = createOffScreen(document.body, (a) => {
     // a phone's list stays: it is at the bottom, out of the way
-    if (innerWidth > NARROW) searchBox.collapse();
+    if (innerWidth <= NARROW) {
+      key.open = false;
+      const { top, under } = searchBox.covers();
+      fly(bestView(found, params, innerWidth, innerHeight, coveredBy(innerWidth, innerHeight, top, under), a));
+      several = true;
+      dirty = true;
+      return;
+    }
+    searchBox.collapse();
     fly(onLand(flyTo(a, params, aspect(), { nx: 0, ny: -0.1 }, state.t), params, aspect()));
   });
 
@@ -239,7 +263,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     applyPose(camera, state, params, innerWidth, innerHeight);
     renderer.render(scene, camera);
     layer.update(state, params, innerWidth, innerHeight);
-    pointTo(windowOpen ? [] : offScreen(found, state, params, innerWidth, innerHeight));
+    pointTo(windowOpen || !found.length ? [] : offScreen(found, state, params, innerWidth, innerHeight, hiding()));
     summary.update(innerWidth, innerHeight, state.t, windowOpen || several);
     showZoom(state.t);
   });

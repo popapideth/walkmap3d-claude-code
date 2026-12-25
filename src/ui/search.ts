@@ -13,6 +13,9 @@ const hit = (h: { id: string; no: string | null }, note: string, where: string):
   where,
 });
 
+/** On a phone (the user's choice) the village head is found by the whole name in the symbol key as well. */
+export const phoneQuery = (q: string) => (q.trim() === 'บ้านผู้ใหญ่บ้าน' ? 'ผู้ใหญ่บ้าน' : q);
+
 export async function search(query: string, map: MapData, source: DataSource): Promise<Hit[]> {
   const q = query.trim();
   const found = (test: (h: House) => boolean) =>

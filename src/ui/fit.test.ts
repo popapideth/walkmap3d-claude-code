@@ -4,8 +4,8 @@ import { clampState, DEFAULTS as P, LAND_EDGE_Z, LAND_END_Z, project, screenToGr
 import { arrange } from '../map/arrange.ts';
 import type { MapData } from '../map/types.ts';
 import { houseAnchors, type Anchor } from './anchors.ts';
-import { coveredBy, fitView, groupView, houseView, offScreen } from './fit.ts';
-import { selectZoom } from './search-box.ts';
+import { bestView, coveredBy, fitView, groupView, houseView, offScreen } from './fit.ts';
+import { listCovers, selectZoom } from './search-box.ts';
 
 const anchors = houseAnchors(arrange(data as unknown as MapData));
 const no = (n: string) => anchors.filter((a) => a.no === n);
@@ -105,10 +105,10 @@ describe('fitView', () => {
 });
 
 describe('groupView', () => {
-  it('has a found house in the clear, the first one on a phone, when they cannot all be shown', () => {
+  it('has a found house in the clear, the first one on a phone held sideways, when they cannot all be shown', () => {
     const bad: string[] = [];
     for (const [w, h] of SCREENS) {
-      const covers = coveredBy(w, h, w > 700 ? 200 : 270);
+      const covers = w > 700 ? coveredBy(w, h, 200) : coveredBy(w, h, 130, listCovers(h));
       const clear = (s: Parameters<typeof project>[0], a: Anchor) => {
         const [x, y] = pixel(s, a, w, h);
         return x >= 0 && x <= w && y >= 0 && y <= h && !covers.some((c) => x > c.left && x < c.right && y > c.top && y < c.bottom);
@@ -116,7 +116,7 @@ describe('groupView', () => {
       for (const a of anchors) {
         const far = anchors.reduce((m, b) => (Math.hypot(b.x - a.x, b.z - a.z) > Math.hypot(m.x - a.x, m.z - a.z) ? b : m));
         const s = groupView([a, far], P, w, h, covers);
-        const phone = w <= 700 || h < 500;
+        const phone = h < 500;
         if (!(clear(s, a) || (!phone && clear(s, far)))) bad.push(`${w}x${h} ${a.no}`);
       }
     }
@@ -125,6 +125,16 @@ describe('groupView', () => {
 });
 
 describe('offScreen', () => {
+  it('counts a house that is on the screen but behind the list or the buttons', () => {
+    const [w, h] = [390, 822];
+    const covers = coveredBy(w, h, 130, listCovers(h));
+    const a = byId('h133');
+    const s = bestView([a], P, w, h, covers, a);
+    expect(offScreen([a], s, P, w, h, covers)).toEqual([]);
+    const behind = { ...s, z: s.z - 25 }; // slid down under the list
+    expect(offScreen([a], behind, P, w, h)).toEqual([]);
+    expect(offScreen([a], behind, P, w, h, covers).map((o) => o.side)).toEqual(['down']);
+  });
   it('groups the houses outside the screen by side, the nearest first', () => {
     const s = houseView(apart[0], P, 390, 750); // the southern one; the other is far to the right
     const out = offScreen(apart, s, P, 390, 750);
