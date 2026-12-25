@@ -10,7 +10,15 @@ describe('public/data/map.json', () => {
     expect(validateMap(m)).toEqual([]);
   });
   it('shares a number only where the reference map does', () => {
-    expect(duplicateNumbers(m.houses)).toEqual(['204/1', '355', '54/1', '91']);
+    expect(duplicateNumbers(m.houses)).toEqual(['355']);
+  });
+  it('has the changes the user asked for on 2026-12-25', () => {
+    const byId = (id: string) => m.houses.find((h) => h.id === id);
+    // the two 91s keep their house and place, without a number
+    expect([byId('h133')?.no, byId('h236')?.no]).toEqual([null, null]);
+    // 204/1 by the temple and 54/1 by the cane field are gone; their namesakes stay
+    expect([byId('h094'), byId('h342')]).toEqual([undefined, undefined]);
+    expect([byId('h311')?.no, byId('h188')?.no]).toEqual(['204/1', '54/1']);
   });
   it('has one entry per rowhouse unit', () => {
     for (const no of ['71/3', '71/5', '71/8', '71/9', '71/10', '5', '5/1', '5/2'])

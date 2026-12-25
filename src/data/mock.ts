@@ -20,6 +20,9 @@ function random(key: string) {
   };
 }
 
+/** Houses the user took all data off: the two that were numbered 91. */
+const NO_DATA = new Set(['h133', 'h236']);
+
 /** Houses that share a number share a household. */
 const keyOf = (h: House) => h.no ?? h.id;
 
@@ -47,7 +50,7 @@ function members(key: string): Member[] {
 
 export function mockSource(map: MapData): DataSource {
   const households = new Map<string, Member[]>();
-  for (const h of map.houses) if (!households.has(keyOf(h))) households.set(keyOf(h), members(keyOf(h)));
+  for (const h of map.houses) if (!households.has(keyOf(h))) households.set(keyOf(h), NO_DATA.has(h.id) ? [] : members(keyOf(h)));
 
   const household = (h: House): Household => {
     const list = households.get(keyOf(h))!;

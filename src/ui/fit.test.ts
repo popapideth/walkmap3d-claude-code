@@ -9,6 +9,11 @@ import { selectZoom } from './search-box.ts';
 
 const anchors = houseAnchors(arrange(data as unknown as MapData));
 const no = (n: string) => anchors.filter((a) => a.no === n);
+const byId = (id: string) => anchors.find((a) => a.id === id)!;
+/** Two houses a long way apart from left to right, once both numbered 91. */
+const apart = [byId('h133'), byId('h236')];
+/** Opposite corners of the village: where the two 204/1 stood before one was taken off the map. */
+const corners = [{ ...byId('h311'), id: 'corner', x: 101.2, z: -49.4 }, byId('h311')];
 const SCREENS = [[1440, 900], [1280, 720], [1024, 768], [844, 390], [390, 750], [360, 740]];
 const pixel = (s: Parameters<typeof project>[0], a: Anchor, w: number, h: number) => {
   const n = project(s, P, w / h, { x: a.x, y: 1, z: a.z });
@@ -46,20 +51,20 @@ describe('houseView', () => {
 });
 
 describe('fitView', () => {
-  it('shows both 204/1 houses on a wide screen, far apart as they are', () => {
+  it('shows two houses at opposite corners on a wide screen, far apart as they are', () => {
     for (const [w, h] of [[1914, 915], [1920, 950]]) {
-      const view = groupView(no('204/1'), P, w, h, coveredBy(w, h, 218));
-      for (const a of no('204/1')) {
+      const view = groupView(corners, P, w, h, coveredBy(w, h, 218));
+      for (const a of corners) {
         const [x, y] = pixel(view, a, w, h);
         expect(x > 0 && x < w && y > 0 && y < h, `${w} ${x.toFixed()},${y.toFixed()}`).toBe(true);
       }
     }
   });
-  it('leaves no 204/1 house hidden under a panel on a smaller computer: seen, or off screen with its arrow', () => {
+  it('leaves neither corner house hidden under a panel on a smaller computer: seen, or off screen with its arrow', () => {
     for (const [w, h] of [[1440, 900], [1280, 720], [1024, 768]]) {
       const covers = coveredBy(w, h, 218);
-      const view = groupView(no('204/1'), P, w, h, covers);
-      const seen = no('204/1').map((a) => {
+      const view = groupView(corners, P, w, h, covers);
+      const seen = corners.map((a) => {
         const [x, y] = pixel(view, a, w, h);
         if (!(x >= 0 && x <= w && y >= 0 && y <= h)) return 'arrow';
         return covers.some((c) => x > c.left && x < c.right && y > c.top && y < c.bottom) ? 'hidden' : 'seen';
@@ -79,11 +84,11 @@ describe('fitView', () => {
   });
   it('shows both houses of a shared number on a computer, unless they are too far apart', () => {
     for (const [w, h, far] of [[1920, 950, true], [1440, 900, false], [1280, 720, false]] as const) {
-      for (const n of ['54/1', '355', ...(far ? ['91'] : [])]) {
+      for (const [n, pair] of [['355', no('355')], ...(far ? [['apart', apart] as const] : [])] as const) {
         const covers = coveredBy(w, h, 200);
-        const s = fitView(no(n), P, w, h, covers)!;
+        const s = fitView(pair, P, w, h, covers)!;
         expect(s, `${w} ${n}`).not.toBeNull();
-        for (const a of no(n)) {
+        for (const a of pair) {
           const [x, y] = pixel(s, a, w, h);
           const under = covers.some((c) => x > c.left && x < c.right && y > c.top && y < c.bottom);
           expect(!under && x > 0 && x < w && y > 0 && y < h, `${w} ${n} ${x},${y}`).toBe(true);
@@ -95,7 +100,7 @@ describe('fitView', () => {
     expect(fitView(no('355'), P, 1440, 900, coveredBy(1440, 900, 200))!.t).toBeLessThanOrEqual(0.7);
   });
   it('says so when they are too far apart for the screen', () => {
-    expect(fitView(no('91'), P, 390, 750, coveredBy(390, 750, 270))).toBeNull();
+    expect(fitView(apart, P, 390, 750, coveredBy(390, 750, 270))).toBeNull();
   });
 });
 
@@ -121,9 +126,9 @@ describe('groupView', () => {
 
 describe('offScreen', () => {
   it('groups the houses outside the screen by side, the nearest first', () => {
-    const s = houseView(no('91')[0], P, 390, 750); // the southern one; the other is far to the right
-    const out = offScreen(no('91'), s, P, 390, 750);
-    expect(out.map((o) => [o.side, o.houses.map((a) => a.id)])).toEqual([['right', [no('91')[1].id]]]);
+    const s = houseView(apart[0], P, 390, 750); // the southern one; the other is far to the right
+    const out = offScreen(apart, s, P, 390, 750);
+    expect(out.map((o) => [o.side, o.houses.map((a) => a.id)])).toEqual([['right', [apart[1].id]]]);
   });
   it('is empty when all are on screen', () => {
     const s = fitView(no('355'), P, 1440, 900, coveredBy(1440, 900, 200))!;

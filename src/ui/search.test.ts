@@ -21,8 +21,8 @@ describe('search', () => {
   });
 
   it('lists both houses of a shared number', async () => {
-    const hits = await find('91');
-    expect(hits.map((h) => h.title)).toEqual(['บ้านเลขที่ 91', 'บ้านเลขที่ 91']);
+    const hits = await find('355');
+    expect(hits.map((h) => h.title)).toEqual(['บ้านเลขที่ 355', 'บ้านเลขที่ 355']);
   });
 
   it('finds every number on the map, with all of its houses', async () => {
@@ -69,8 +69,8 @@ describe('search', () => {
 describe('where a found house is', () => {
   const where = async (q: string) => (await find(q)).map((h) => h.where);
 
-  it('tells two houses of one number apart by their soi', async () => {
-    expect((await where('91')).sort()).toEqual(['ซอยเทศบาล 3', 'ซอยเทศบาล 7']);
+  it('names the soi a house stands on', async () => {
+    expect([await where('204/1'), await where('54/1')]).toEqual([['ซอยเทศบาล 4'], ['ซอยเทศบาล 6']]);
   });
 
   it('goes by the nearest landmark when the road beside it has no name', async () => {

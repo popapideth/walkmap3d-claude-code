@@ -60,7 +60,7 @@ const NUDGE: Record<string, number> = { h148: 10, h126: -15,
   // 91, a little to the left so the house in front hides less of it.
   h236: -5,
   // 204/1, to the left so 19 does not hide it, and 19 a little the same way.
-  h094: -36, h096: -8,
+  h096: -8,
   // 29, 27 and 27/2, over towards the road on their right.
   h085: 4, h091: 29, h093: 17,
   // 130, with 25/1 below it to the left, above and right of 25.
