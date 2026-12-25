@@ -2,27 +2,31 @@
 import type { DataSource } from '../data/types.ts';
 import type { House, MapData } from '../map/types.ts';
 import { normalizeNo } from '../map/validate.ts';
+import { whereAbout } from './where.ts';
 
-export type Hit = { houseId: string; title: string; note: string };
+export type Hit = { houseId: string; title: string; note: string; where: string };
 
-const hit = (h: { id: string; no: string | null }, note = ''): Hit => ({
+const hit = (h: { id: string; no: string | null }, note: string, where: string): Hit => ({
   houseId: h.id,
   title: h.no === null ? 'บ้านไม่มีเลขที่' : `บ้านเลขที่ ${h.no}`,
   note,
+  where,
 });
 
 export async function search(query: string, map: MapData, source: DataSource): Promise<Hit[]> {
   const q = query.trim();
-  const where = (test: (h: House) => boolean) => map.houses.filter(test).map((h) => hit(h, h.name ?? ''));
+  const found = (test: (h: House) => boolean) =>
+    map.houses.filter(test).map((h) => hit(h, h.name ?? '', whereAbout(h, map)));
+  const byId = new Map(map.houses.map((h) => [h.id, h]));
 
   const no = normalizeNo(q.replace(/^บ้านเลขที่/, ''));
-  if (typeof no === 'string') return where((h) => h.no === no);
-  if (q === 'ผู้ใหญ่บ้าน') return where((h) => h.marks.includes('village_head'));
-  if (q === 'อสม' || q === 'อสม.') return where((h) => h.marks.includes('volunteer'));
-  if (q === 'ร้านค้า') return where((h) => h.type === 'shop');
+  if (typeof no === 'string') return found((h) => h.no === no);
+  if (q === 'ผู้ใหญ่บ้าน') return found((h) => h.marks.includes('village_head'));
+  if (q === 'อสม' || q === 'อสม.') return found((h) => h.marks.includes('volunteer'));
+  if (q === 'ร้านค้า') return found((h) => h.type === 'shop');
   if (q.length < 2) return [];
 
-  const shops = where((h) => !!h.name?.includes(q));
+  const shops = found((h) => !!h.name?.includes(q));
   const [byName, byDisease] = await Promise.all([source.searchPeople(q, 'name'), source.searchPeople(q, 'disease')]);
   // A query is a name or a disease; should it be both, the longer list is the count.
   const people = new Map<string, { id: string; no: string | null; count: number }>();
@@ -31,5 +35,8 @@ export async function search(query: string, map: MapData, source: DataSource): P
     people.set(p.house_id, { id: p.house_id, no: p.house_no, count });
   }
   const listed = new Set(shops.map((s) => s.houseId));
-  return [...shops, ...[...people.values()].filter((p) => !listed.has(p.id)).map((p) => hit(p, `ตรง ${p.count} คน`))];
+  return [...shops, ...[...people.values()].filter((p) => !listed.has(p.id)).map((p) => {
+    const house = byId.get(p.id);
+    return hit(p, `ตรง ${p.count} คน`, house ? whereAbout(house, map) : '');
+  })];
 }

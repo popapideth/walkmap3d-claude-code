@@ -22,7 +22,10 @@ export function coveredBy(width: number, height: number, listBottom: number): Re
     ];
   }
   return [
-    { left: 0, top: 0, right: 275, bottom: isPhone(width, height) ? 145 : 530 }, // name and symbol key
+    // name and symbol key: folded on a phone held sideways, open and under a larger name on a computer
+    ...(isPhone(width, height)
+      ? [{ left: 0, top: 0, right: 275, bottom: 145 }]
+      : [{ left: 0, top: 0, right: 310, bottom: 110 }, { left: 0, top: 110, right: 220, bottom: 550 }]),
     { left: width - 380, top: 0, right: width, bottom: listBottom },
     { left: width - 80, top: 0, right: width, bottom: 220 },
     { left: 0, top: height - 60, right: 265, bottom: height },

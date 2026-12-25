@@ -82,6 +82,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 }
 .results button:hover { background: #e8f3fd; }
 .results button span { color: #5b7690; font-size: 14px; }
+.results button .name { color: inherit; font-size: inherit; line-height: 1.3; }
+.results button small { display: block; color: #5b7690; font-size: 13px; }
 
 .search-open { display: none; }
 
@@ -163,10 +165,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 .summary li strong { margin-left: auto; white-space: nowrap; }
 .summary .badge { margin: 8px 0 0; }
 
-/* Computers: the symbol key is as wide as the name above it, with pictures and words to match. */
+/* Computers: a larger name; the symbol key is only as wide as its words, with pictures to match. */
 @media (min-width: 701px) and (min-height: 500px) {
   #left { width: max-content; }
-  .title, .legend { align-self: stretch; }
+  .title { padding: 10px 17px; }
+  .title h1 { font-size: 23px; }
+  .title p { font-size: 16px; }
+  .title p:first-of-type { font-size: 18px; }
   .legend { font-size: 16px; }
   .legend summary { padding: 10px 14px 6px; font-size: 18px; }
   .legend ul { padding-bottom: 10px; }

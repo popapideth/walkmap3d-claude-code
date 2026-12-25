@@ -30,7 +30,11 @@ export const selectZoom = (width: number, height: number) => (isPhone(width, hei
  * on the way to "12/1", and opening a house is a look at someone's health data.
  */
 export function nextStep(q: string, hits: Hit[], entered: boolean) {
-  if (!hits.length) return { kind: 'message', text: q.length < 2 ? 'พิมพ์อย่างน้อย 2 ตัวอักษร' : 'ไม่พบ' } as const;
+  if (!hits.length) {
+    // One letter is too short for a name; a number of one digit was looked for and is not there.
+    const short = q.length < 2 && !/[0-9๐-๙]/.test(q);
+    return { kind: 'message', text: short ? 'พิมพ์อย่างน้อย 2 ตัวอักษร' : 'ไม่พบ' } as const;
+  }
   if (hits.length === 1 && entered) return { kind: 'choose', id: hits[0].houseId } as const;
   return { kind: 'list' } as const;
 }
@@ -103,8 +107,12 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     on.found(hits.map((h) => h.houseId));
     const list = el('ul');
     list.append(...hits.map((h) => {
-      const b = el('button', '', h.title);
+      const b = el('button');
       b.type = 'button';
+      // the soi under the number: two houses of one number are told apart by it
+      const name = el('span', 'name', h.title);
+      name.append(el('small', '', h.where));
+      b.append(name);
       if (h.note) b.append(el('span', '', h.note));
       b.addEventListener('click', () => choose(h.houseId));
       const li = el('li');

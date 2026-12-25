@@ -65,3 +65,21 @@ describe('search', () => {
     expect(await find('   ')).toEqual([]);
   });
 });
+
+describe('where a found house is', () => {
+  const where = async (q: string) => (await find(q)).map((h) => h.where);
+
+  it('tells two houses of one number apart by their soi', async () => {
+    expect((await where('91')).sort()).toEqual(['ซอยเทศบาล 3', 'ซอยเทศบาล 7']);
+  });
+
+  it('goes by the nearest landmark when the road beside it has no name', async () => {
+    expect(await where('355')).toEqual(['แถวไร่อ้อย', 'แถวไร่อ้อย']);
+  });
+
+  it('says it for every house, whatever it was found by', async () => {
+    for (const q of ['อสม', 'ร้านค้า', 'สมมติหนึ่ง']) {
+      expect((await where(q)).filter((w) => !w)).toEqual([]);
+    }
+  });
+});

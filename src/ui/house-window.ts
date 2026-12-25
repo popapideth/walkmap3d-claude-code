@@ -105,7 +105,6 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
         const more = button('action more', 'ดูข้อมูลเพิ่มเติม', () => {
           cards.forEach((card) => (card.hidden = false));
           more.remove();
-          panel.classList.add('full');
         });
         body.append(more);
       }
@@ -131,7 +130,6 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
       const house = anchors.get(id);
       if (!house) return;
       current = house;
-      panel.classList.remove('full');
       panel.replaceChildren(head(house, windowText(house, { members: [] } as unknown as Household, 0).title), el('p', 'body', 'กำลังโหลด...'));
       panel.scrollTop = 0;
       panel.hidden = false;

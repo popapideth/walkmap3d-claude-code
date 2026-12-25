@@ -40,7 +40,7 @@ describe('a chosen house', () => {
 });
 
 describe('nextStep', () => {
-  const hit = (houseId: string) => ({ houseId, title: houseId, note: '' });
+  const hit = (houseId: string) => ({ houseId, title: houseId, note: '', where: '' });
   it('only lists a single match while the number is still being typed', () => {
     expect(nextStep('1', [hit('a')], false)).toEqual({ kind: 'list' });
   });
@@ -53,5 +53,8 @@ describe('nextStep', () => {
   it('says when nothing matches', () => {
     expect(nextStep('9999', [], true)).toEqual({ kind: 'message', text: 'ไม่พบ' });
     expect(nextStep('ส', [], false)).toEqual({ kind: 'message', text: 'พิมพ์อย่างน้อย 2 ตัวอักษร' });
+  });
+  it('says a number was not found even when it is one digit', () => {
+    for (const q of ['3', '๓']) expect(nextStep(q, [], false)).toEqual({ kind: 'message', text: 'ไม่พบ' });
   });
 });

@@ -19,6 +19,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 #compass path { fill: #5b7690; }
 #compass text { font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: central; fill: #17324d; }
 #compass .north { fill: #c62828; }
+/* Phones, upright or on their side: the circle is as big as the home button, with letters still readable. */
+@media (max-width: 700px), (max-height: 499px) {
+  #compass { width: 54px; margin-right: -1px; }
+  #compass text { font-size: 22px; }
+}
 
 #error {
   position: fixed; inset: 0; margin: auto; width: min(90%, 420px); height: fit-content;
