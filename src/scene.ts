@@ -6,7 +6,7 @@ import { bankZ, nearBank, RIVER_WIDTH, TREE_STRIP } from './map/river.ts';
 import { soiName } from './map/soi.ts';
 import { castShadows, villageDetail } from './models/detail.ts';
 import { CROWN_DARK, CROWN_GOLD, CROWN_POINTS, CROWN_SCALE, CROWN_TIPS } from './models/crown.ts';
-import { sign } from './models/kit.ts';
+import { painted } from './models/kit.ts';
 import { mergeByColour } from './models/merge.ts';
 import { ribbon } from './models/ribbon.ts';
 import { STAR_COLOUR, starPoints } from './models/star.ts';
@@ -173,7 +173,7 @@ function road(path: XY[], width: number, color: string, y: number) {
 /** A soi's name painted flat along the middle of its road. */
 function soiSign(name: string, path: XY[], width: number) {
   const at = soiName(name, path.map(world), width);
-  const words = sign(name, at.length, at.height, '#2f5d8a');
+  const words = painted(name, at.length, at.height);
   words.geometry.rotateX(-Math.PI / 2).rotateY(at.angle);
   words.position.set(at.x, 0.2, at.z);
   return words;

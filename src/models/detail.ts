@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fromSegment } from '../map/arrange.ts';
+import { soiName, underName } from '../map/soi.ts';
 import { MAIN_ROAD_NAME, type MapData } from '../map/types.ts';
 import { box, solid, world } from './kit.ts';
 import { ribbon } from './ribbon.ts';
@@ -159,6 +160,9 @@ export function villageDetail(map: MapData) {
     return { main, half: (r.width * 0.1) / 2 + (main ? 0 : 0.22), points }; // side roads have a pale edge
   });
   const roads = joinRoads(drawn);
+  // the centre line stops where a soi's name is painted
+  const names = map.roads.flatMap((r) =>
+    r.name && r.name !== MAIN_ROAD_NAME ? [soiName(r.name, r.points.map((p) => world(...p)), r.width * 0.1)] : []);
   const homes = map.houses.map((h) => ({ ...h, ...world(h.u, h.v) }));
   const onRoad = roadTest(roads);
   const kerbs: THREE.BufferGeometry[] = [];
@@ -237,7 +241,7 @@ export function villageDetail(map: MapData) {
     for (let s = 1.2; s < total; s += 2.6) {
       for (const side of road.main ? [-road.half / 2, road.half / 2] : [0]) {
         const p = at(s, side);
-        if (!blocked(p.x, p.z, 1.4)) dashes.push(p);
+        if (!blocked(p.x, p.z, 1.4) && !names.some((n) => underName(p, n))) dashes.push(p);
       }
     }
   }

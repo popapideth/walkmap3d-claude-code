@@ -41,6 +41,30 @@ export function slopes(half: number, eave: number, top: number, thick: number, d
   return paint(g, colour);
 }
 
+/** Road lettering: white with a dark edge and nothing behind it, to be laid flat on the tarmac. */
+export function painted(text: string, w: number, h: number) {
+  const canvas = document.createElement('canvas');
+  canvas.height = 128;
+  canvas.width = Math.round((128 * w) / h);
+  const c = canvas.getContext('2d')!;
+  c.font = `bold ${Math.round(canvas.height * 0.76)}px Kanit, Sarabun, sans-serif`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.lineJoin = 'round';
+  c.lineWidth = 14;
+  c.strokeStyle = '#1c2733';
+  c.fillStyle = '#ffffff';
+  const at = [canvas.width / 2, canvas.height * 0.56, canvas.width * 0.95] as const;
+  c.strokeText(text, ...at);
+  c.fillText(text, ...at);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8; // sharp although seen at a slant
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
+  );
+}
+
 /** Roof that slopes on all four sides. */
 export function hip(w: number, h: number, d: number, colour: string, y: number) {
   const [x, z, r] = [w / 2, d / 2, Math.max(0.05, (w - d) / 2)];

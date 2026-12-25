@@ -1,6 +1,18 @@
 /** Where a soi's name is painted on its road. */
 type Point = { x: number; z: number };
 
+/** The letters reach a little past the tarmac onto the pale edge, so they can be read from afar. */
+const TALL = 1.2;
+/** Half a dash of the centre line, and a little air. */
+const AIR = 0.9;
+
+/** Whether a dash of the centre line at `p` would run into this name. */
+export function underName(p: Point, name: ReturnType<typeof soiName>) {
+  const [dx, dz] = [p.x - name.x, p.z - name.z];
+  const [ux, uz] = [Math.cos(name.angle), -Math.sin(name.angle)];
+  return Math.abs(dx * ux + dz * uz) < name.length / 2 + AIR && Math.abs(dz * ux - dx * uz) < name.height / 2;
+}
+
 /** `angle` turns the words about the upright axis; 0 reads towards +x. `length` runs along the road. */
 export function soiName(name: string, road: Point[], width: number) {
   const steps = road.slice(1).map((b, i) => ({ a: road[i], b, long: Math.hypot(b.x - road[i].x, b.z - road[i].z) }));
@@ -9,11 +21,12 @@ export function soiName(name: string, road: Point[], width: number) {
   const at = steps.find((s) => (left <= s.long ? true : ((left -= s.long), false))) ?? steps[steps.length - 1];
   const part = left / at.long;
   let [dx, dz] = [(at.b.x - at.a.x) / at.long, (at.b.z - at.a.z) / at.long];
-  // Left to right across the screen, or bottom to top (the far end of the map is -z).
-  if (Math.abs(dx) >= Math.abs(dz) ? dx < 0 : dz > 0) [dx, dz] = [-dx, -dz];
+  // Left to right across the screen, or top to bottom (the near end of the map is +z): the user's choice.
+  if (Math.abs(dx) >= Math.abs(dz) ? dx < 0 : dz < 0) [dx, dz] = [-dx, -dz];
   // Marks above and below a Thai letter take no room of their own.
   const letters = name.replace(/\p{Mn}/gu, '').length;
-  const full = (letters * 0.6 + 0.6) * width;
+  const tall = width * TALL;
+  const full = (letters * 0.6 + 0.6) * tall;
   const length = Math.min(full, total);
   return {
     name,
@@ -21,6 +34,6 @@ export function soiName(name: string, road: Point[], width: number) {
     z: at.a.z + (at.b.z - at.a.z) * part,
     angle: Math.atan2(-dz, dx),
     length,
-    height: (width * length) / full,
+    height: (tall * length) / full,
   };
 }
