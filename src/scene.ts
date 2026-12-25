@@ -5,6 +5,7 @@ import { displayPoint } from './map/layout.ts';
 import { bankZ, nearBank, RIVER_WIDTH, TREE_STRIP } from './map/river.ts';
 import { soiName } from './map/soi.ts';
 import { castShadows, villageDetail } from './models/detail.ts';
+import { CROWN_DARK, CROWN_GOLD, CROWN_POINTS, CROWN_TIPS } from './models/crown.ts';
 import { sign } from './models/kit.ts';
 import { mergeByColour } from './models/merge.ts';
 import { ribbon } from './models/ribbon.ts';
@@ -215,6 +216,23 @@ function houses(list: House[]) {
   return [walls, roofs];
 }
 
+/** A crown standing upright, facing the camera: gold on a darker rim, with balls and jewels. */
+function crownGeometry(): [THREE.BufferGeometry, string][] {
+  const outline = new THREE.Shape(CROWN_POINTS.map(([x, y]) => new THREE.Vector2(x, y)));
+  const flat = (depth: number) => new THREE.ExtrudeGeometry(outline, { depth, bevelEnabled: false });
+  const ball = (r: number, x: number, y: number, z: number) => new THREE.SphereGeometry(r, 12, 8).translate(x, y, z);
+  return [
+    [flat(0.3).translate(0, 0, -0.15), CROWN_GOLD],
+    // the same shape a little larger behind, so the gold does not run into a gold roof
+    [flat(0.1).translate(0, -0.875, 0).scale(1.14, 1.14, 1).translate(0, 0.875, -0.26), CROWN_DARK],
+    [new THREE.BoxGeometry(2.05, 0.34, 0.44).translate(0, 0.17, 0), CROWN_DARK],
+    ...CROWN_TIPS.map(([x, y]): [THREE.BufferGeometry, string] => [ball(0.24, x, y + 0.12, 0), CROWN_GOLD]),
+    [ball(0.22, 0, 0.62, 0.2), '#d92f2f'],
+    [ball(0.15, -0.55, 0.42, 0.2), '#2f7fd6'],
+    [ball(0.15, 0.55, 0.42, 0.2), '#2f7fd6'],
+  ];
+}
+
 /** Over the roof: gold crown = village head, yellow star = health volunteer. */
 function markers(list: House[]) {
   const group = new THREE.Group();
@@ -225,11 +243,11 @@ function markers(list: House[]) {
     group.add(mesh);
   };
   const outline = new THREE.Shape(starPoints(0.95, 0.43).map(([x, y]) => new THREE.Vector2(x, y)));
+  const crownParts = crownGeometry();
   const star = new THREE.ExtrudeGeometry(outline, { depth: 0.35, bevelEnabled: false }).translate(0, 0, -0.17);
-  const crown = new THREE.CylinderGeometry(0.9, 0.6, 0.7, 6, 1, true);
   for (const h of list) {
     if (h.marks.includes('volunteer')) add(h, star, STAR_COLOUR, 3.8);
-    if (h.marks.includes('village_head')) add(h, crown, '#ffb000', 5);
+    if (h.marks.includes('village_head')) for (const [geometry, colour] of crownParts) add(h, geometry, colour, 5);
   }
   return group;
 }

@@ -1,5 +1,6 @@
 /** Small pictures in the colours of the 3D models. Fixed shapes only, no text from data. */
 import type { HouseType } from '../map/types.ts';
+import { CROWN_DARK, CROWN_GOLD, CROWN_POINTS, CROWN_TIPS } from '../models/crown.ts';
 import { STAR_COLOUR, starPoints } from '../models/star.ts';
 
 export type IconName = HouseType | 'temple' | 'bank' | 'school' | 'volunteer' | 'village_head' | 'person' | 'people' | 'man' | 'woman' | 'unknown' | 'chart' | 'search';
@@ -27,6 +28,9 @@ const face = (back: string, shirt: string, behind: string, hair: string) =>
   circle(20, 22, 1.4, '#33241d') + circle(28, 22, 1.4, '#33241d') +
   '<path d="M20 26.500q4 3.500 8 0" fill="none" stroke="#a9573f" stroke-width="1.500" stroke-linecap="round"/></g>';
 
+/** A point of the crown's outline on the icon's grid of 24, y down. */
+const at = (x: number, y: number): [number, number] => [12 + x * 8, 19.5 - y * 8];
+
 const ICONS: Record<IconName, string> = {
   house: house('#fdf0d5', '#d9432f'),
   shop: store('#e8622c'),
@@ -43,7 +47,10 @@ const ICONS: Record<IconName, string> = {
     circle(12, 9, 1.8, '#fff') + rect(10, 15, 4, 6, '#8a5a34'),
   volunteer: `<polygon points="${starPoints(10.5, 4.8).map(([x, y]) => `${(12 + x).toFixed(1)},${(12.8 - y).toFixed(1)}`).join(' ')}"` +
     ` fill="${STAR_COLOUR}" stroke="#c98a00" stroke-width="1" stroke-linejoin="round"/>`,
-  village_head: path('M3 19 2 7l6 5 4-8 4 8 6-5-1 12z', '#ffb000'),
+  village_head: `<polygon points="${CROWN_POINTS.map(([x, y]) => at(x, y).join(',')).join(' ')}"` +
+    ` fill="${CROWN_GOLD}" stroke="${CROWN_DARK}" stroke-width="1.2" stroke-linejoin="round"/>` +
+    CROWN_TIPS.map(([x, y]) => circle(...at(x, y + 0.12), 1.8, CROWN_GOLD)).join('') +
+    rect(4.5, 18, 15, 3, CROWN_DARK) + circle(12, 14.5, 1.7, '#d92f2f'),
   person: person('#5b7690'),
   search: '<path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM15 15l6 6" fill="none" stroke="#1769c2" stroke-width="2.8" stroke-linecap="round"/>',
   people: circle(16.5, 8.5, 3.3, '#7fb0e8') + path('M11.500 20c0-5 2.300-7.500 5-7.500s6 2.500 6 7.500z', '#7fb0e8') +

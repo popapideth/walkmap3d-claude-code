@@ -18,7 +18,7 @@ export const houseAnchors = (map: MapData): Anchor[] =>
     ...mapToWorld(...displayPoint([h.u, h.v])),
     halfW: halfWidth(h) / 10, halfD: HALF_DEPTH / 10, height: HEIGHT,
     // above the crown or the star that floats over the roof
-    labelY: h.marks.includes('village_head') ? 6 : h.marks.includes('volunteer') ? 4.8 : HEIGHT,
+    labelY: h.marks.includes('village_head') ? 7.5 : h.marks.includes('volunteer') ? 4.8 : HEIGHT,
   }));
 
 export type Box = { left: number; top: number; right: number; bottom: number };
