@@ -10,7 +10,7 @@ import { flyTo, houseAnchors, pickHouse, type Anchor } from './ui/anchors.ts';
 import { search } from './ui/search.ts';
 import { mountChrome } from './ui/chrome.ts';
 import { mountSummary } from './ui/summary.ts';
-import { covered, createSearchBox, focusFor, reveal } from './ui/search-box.ts';
+import { createSearchBox, focusFor, selectZoom } from './ui/search-box.ts';
 import { createLayer } from './ui/labels.ts';
 import { mockSource } from './data/mock.ts';
 import { createHouseWindow } from './ui/house-window.ts';
@@ -47,12 +47,10 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   /** What the view is easing towards: a zoom level about a screen point, or a whole view (home). */
   let goal: { kind: 'zoom'; t: number; at: Ndc } | { kind: 'view'; to: State } | null = null;
   let atHome = true;
-  /**
-   * The chosen house, until the user moves the map: it is kept clear of its window if the screen
-   * changes shape. `flown`: a search brought the view to it, close up.
-   */
-  let kept: { a: Anchor; flown: boolean } | null = null;
-  const viewOf = (a: Anchor) => flyTo(a, params, aspect(), focusFor(innerWidth, innerHeight), covered(innerWidth, innerHeight));
+  /** The chosen house, until the user moves the map: it stays in the middle if the screen changes shape. */
+  let kept: Anchor | null = null;
+  const viewOf = (a: Anchor) =>
+    flyTo(a, params, aspect(), focusFor(innerWidth, innerHeight), selectZoom(innerWidth, innerHeight));
   let dirty = true;
   let showZoom = (_t: number) => {};
 
@@ -62,7 +60,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   const source = mockSource(map);
   let windowOpen = false;
   const select = (id: string | null) => {
-    if (id !== kept?.a.id) kept = null;
+    if (id !== kept?.id) kept = null;
     windowOpen = id !== null;
     layer.setSelected(id);
     if (id) houseWindow.open(id);
@@ -71,6 +69,15 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     dirty = true;
   };
   const houseWindow = createHouseWindow(document.body, source, drawn, () => select(null));
+  /** Open a house and bring it to the middle of what its window leaves free. */
+  const go = (id: string) => {
+    const a = anchors.find((x) => x.id === id);
+    if (!a) return;
+    select(id);
+    kept = a;
+    goal = { kind: 'view', to: viewOf(a) };
+    atHome = false;
+  };
 
   const set = (next: State) => {
     state = next;
@@ -81,7 +88,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   // The summary opens over the other things, so they are put away for it, and it for them.
   const summary = mountSummary(document.body, source, () => {
     select(null);
-    searchBox.hide();
+    searchBox.collapse();
     left.querySelector('details')!.open = false;
   });
   left.addEventListener('pointerdown', () => summary.fold());
@@ -95,14 +102,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
       layer.setFound(ids);
       dirty = true;
     },
-    choose(id) {
-      const a = anchors.find((x) => x.id === id);
-      if (!a) return;
-      select(id);
-      kept = { a, flown: true };
-      goal = { kind: 'view', to: viewOf(a) };
-      atHome = false;
-    },
+    choose: go,
     clear() {
       layer.setFound([]);
       dirty = true;
@@ -113,17 +113,11 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     tap(px, py) {
       // A tap is newer than anything still flying or being searched for.
       searchBox.cancel();
+      searchBox.collapse();
       goal = null;
       const id = layer.labelAt(px, py) ?? pickHouse(anchors, state, params, innerWidth, innerHeight, px, py);
-      select(id);
-      const a = anchors.find((x) => x.id === id);
-      if (!a) return;
-      kept = { a, flown: false };
-      const to = reveal(a, state, params, innerWidth, innerHeight);
-      if (to) {
-        goal = { kind: 'view', to };
-        atHome = false;
-      }
+      if (id) go(id);
+      else select(null);
     },
     pan(from, to) {
       kept = null;
@@ -148,6 +142,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
 
   document.querySelector('#home')!.addEventListener('click', () => {
     searchBox.clear();
+    searchBox.collapse();
     select(null);
     goal = { kind: 'view', to: homeState(aspect()) };
     atHome = true;
@@ -162,11 +157,8 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
       state = homeState(aspect());
     }
     if (kept) {
-      const to = kept.flown ? viewOf(kept.a) : reveal(kept.a, state, params, innerWidth, innerHeight);
-      if (to) {
-        goal = null;
-        state = to;
-      }
+      goal = null;
+      state = viewOf(kept);
     }
     dirty = true;
   };

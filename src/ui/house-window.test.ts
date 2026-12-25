@@ -4,7 +4,7 @@ import type { Anchor } from './anchors.ts';
 import { latest } from './dom.ts';
 import { windowText } from './house-window.ts';
 
-const house = { id: 'h1', no: '12/1', type: 'house' } as Anchor;
+const house = { id: 'h1', no: '12/1', type: 'house', marks: [] as string[] } as Anchor;
 const member: Member = {
   id: 'm1', seq: 1, full_name: 'นายตัวอย่าง สมมติหนึ่ง', sex: 'male', age: 40, birth_year: 1986,
   chronic_disease: null, disability: null,
@@ -50,6 +50,16 @@ describe('latest, cancelled', () => {
 });
 
 describe('windowText', () => {
+  it('says what the place is, in the words of the symbol key', () => {
+    const kinds = (type: string, marks: string[]) =>
+      windowText({ ...house, type, marks } as Anchor, data([]), 1).kinds.map((k) => [k.icon, k.label]);
+    expect(kinds('house', [])).toEqual([['house', 'บ้าน']]);
+    expect(kinds('shop', [])).toEqual([['shop', 'ร้านค้า']]);
+    expect(kinds('salon', [])).toEqual([['salon', 'ร้านเสริมสวย']]);
+    expect(kinds('house', ['volunteer'])).toEqual([['volunteer', 'บ้าน อสม.']]);
+    expect(kinds('house', ['village_head'])).toEqual([['village_head', 'บ้านผู้ใหญ่บ้าน หมู่ 11']]);
+    expect(kinds('shop', ['volunteer'])).toEqual([['volunteer', 'บ้าน อสม.'], ['shop', 'ร้านค้า']]);
+  });
   it('names the house by its number', () => {
     expect(windowText(house, data([member]), 1).title).toBe('บ้านเลขที่ 12/1');
     expect(windowText({ ...house, no: null }, data([]), 0).title).toBe('บ้านไม่มีเลขที่');

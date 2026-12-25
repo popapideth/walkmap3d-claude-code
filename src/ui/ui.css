@@ -28,6 +28,13 @@
 .house-window .head span { flex: 1; }
 .house-window .close { width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; font-size: 18px; cursor: pointer; }
 .house-window .body { margin: 0; padding: 10px 14px 14px; }
+/* What the place is, in the colours of a note. */
+.house-window .kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.house-window .kind {
+  display: flex; align-items: center; gap: 6px; padding: 3px 12px 3px 8px; border-radius: 99px;
+  background: #fef3c7; color: #92400e; font-size: 14px; font-weight: 700;
+}
+.house-window .kind .icon { width: 20px; height: 20px; }
 .house-window p { margin: 0 0 8px; }
 .house-window h3 { margin: 10px 0 6px; font-size: 16px; }
 .house-window .count, .house-window .who { display: flex; align-items: center; gap: 8px; font-weight: 700; }
@@ -75,8 +82,25 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 .results button:hover { background: #e8f3fd; }
 .results button span { color: #5b7690; font-size: 14px; }
 
+.search-open { display: none; }
+
 @media (max-width: 700px) {
   #left { right: 76px; width: auto; }
+  /* Beside the home button, the same height. */
+  .search-open {
+    position: fixed; top: calc(16px + env(safe-area-inset-top)); right: calc(76px + env(safe-area-inset-right));
+    display: flex; align-items: center; justify-content: center; gap: 4px; height: 52px; padding: 0 12px;
+    border: 0; border-radius: 26px; background: #fff; box-shadow: 0 2px 8px #0003;
+    color: #1769c2; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .search-open .icon { width: 22px; height: 22px; }
+  .search:not(.open) { display: none; }
+}
+
+/* Small phones: the icon over the word, so the name keeps its room. */
+@media (max-width: 389px) {
+  .search-open { flex-direction: column; gap: 0; width: 52px; padding: 0; font-size: 12px; }
+  .search-open .icon { width: 20px; height: 20px; }
 }
 
 .title { order: -1; padding: 8px 14px; border-radius: 12px; background: #fffffff0; box-shadow: 0 2px 8px #0003; line-height: 1.35; }
@@ -98,7 +122,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 .roofs strong { color: #1769c2; font-size: 20px; }
 
 @media (max-width: 700px) {
-  .title { width: 100%; padding: 6px 10px; }
+  .title { padding: 6px 10px; }
   .title h1 { font-size: 15px; }
   .title p, .title p:first-of-type { font-size: 11px; }
   .roofs .wide { display: none; }

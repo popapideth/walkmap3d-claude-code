@@ -46,7 +46,7 @@ describe('labels on the real map', () => {
     const bad: string[] = [];
     for (const [w, h] of [[1440, 900], [390, 844]]) {
       for (const a of numbered) {
-        if (!shown(flyTo(a, P, w / h, { nx: 0, ny: 0 }), w, h).has(a.id)) bad.push(`${w}x${h} ${a.id}`);
+        if (!shown(flyTo(a, P, w / h, { nx: 0, ny: 0 }, 0.85), w, h).has(a.id)) bad.push(`${w}x${h} ${a.id}`);
       }
     }
     expect(bad).toEqual([]);
@@ -56,7 +56,7 @@ describe('labels on the real map', () => {
     const bad = new Set<string>();
     for (const [w, h] of [[1440, 900], [390, 844]]) {
       for (const a of numbered) {
-        const s = { ...flyTo(a, P, w / h, { nx: 0, ny: 0 }), t: 1 };
+        const s = { ...flyTo(a, P, w / h, { nx: 0, ny: 0 }, 0.85), t: 1 };
         const items = labelItems(anchors, s, P, w, h, null, []);
         const set = fitLabels(items);
         for (const i of items) if (!set.has(i.id)) bad.add(`${w}x${h} ${i.id}`);
@@ -67,7 +67,7 @@ describe('labels on the real map', () => {
 
   it('put a selected or found house first', () => {
     const [a, b] = [numbered[0], numbered[1]];
-    const items = labelItems(anchors, flyTo(a, P, 1.6, { nx: 0, ny: 0 }), P, 1440, 900, a.id, [b.id]);
+    const items = labelItems(anchors, flyTo(a, P, 1.6, { nx: 0, ny: 0 }, 0.85), P, 1440, 900, a.id, [b.id]);
     expect(items.find((i) => i.id === a.id)!.rank).toBe(0);
   });
 });

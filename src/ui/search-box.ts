@@ -1,7 +1,7 @@
 /** The one search box, and the list under it when several houses match. */
-import { project, type Ndc, type Params, type State } from '../camera/math.ts';
-import { flyTo, type Anchor } from './anchors.ts';
+import type { Ndc } from '../camera/math.ts';
 import { el, latest } from './dom.ts';
+import { icon } from './icons.ts';
 import type { Hit } from './search.ts';
 
 /** Narrow screen: the house window comes from the bottom instead of the side. */
@@ -19,23 +19,8 @@ export function focusFor(width: number, height: number): Ndc {
   return { nx: (LEFT + width - WINDOW) / width - 1, ny: 0 };
 }
 
-/** Whether a house drawn here would be off the screen or under the house window. */
-export const covered = (width: number, height: number) => ({ nx, ny }: Ndc) => {
-  if (Math.abs(nx) > 0.95 || Math.abs(ny) > 0.95) return true;
-  const [px, py] = [((nx + 1) / 2) * width, ((1 - ny) / 2) * height];
-  return width > NARROW ? px > width - WINDOW : py > height * ABOVE_SHEET || py < TOP - 20;
-};
-
-/** Whether the house window lies over a house drawn here. */
-export const underWindow = (width: number, height: number, { nx, ny }: Ndc) =>
-  width > NARROW ? ((nx + 1) / 2) * width > width - WINDOW : ((1 - ny) / 2) * height > height * ABOVE_SHEET;
-
-/** Where to slide the map so the window does not hide this house, at the same zoom. null = it is not hidden. */
-export function reveal(a: Anchor, s: State, p: Params, width: number, height: number): State | null {
-  const at = project(s, p, width / height, { x: a.x, y: 1, z: a.z });
-  if (!at || !underWindow(width, height, at)) return null;
-  return flyTo(a, p, width / height, focusFor(width, height), covered(width, height), s.t);
-}
+/** How close a chosen house is shown: the user's choice, one for phones and one for computers. */
+export const selectZoom = (width: number, height: number) => (width <= NARROW || height < 500 ? 0.5 : 0.7);
 
 /**
  * What to do with what was found. A single match is only gone to when asked for with Enter: "1" is
@@ -69,7 +54,25 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
   results.hidden = true;
   results.setAttribute('aria-live', 'polite');
   form.append(input, results);
-  root.append(form);
+  // On a narrow screen the box waits behind this button.
+  const opener = el('button', 'search-open');
+  opener.type = 'button';
+  opener.append(icon('search'), el('span', '', 'ค้นหา'));
+  root.append(opener, form);
+
+  const unfold = (open: boolean) => {
+    form.classList.toggle('open', open);
+    opener.hidden = open;
+  };
+  opener.addEventListener('click', () => {
+    unfold(true);
+    input.focus();
+  });
+  /** Back to the button, keeping what was typed, the list and the lights. */
+  const collapse = () => {
+    unfold(false);
+    input.blur();
+  };
 
   let timer = 0;
 
@@ -81,7 +84,7 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
 
   const choose = (id: string) => {
     results.hidden = true;
-    input.blur();
+    collapse();
     on.choose(id);
   };
 
@@ -142,6 +145,7 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     if (e.key === 'Escape') {
       e.stopPropagation();
       clear();
+      collapse();
     }
   });
   form.addEventListener('submit', (e) => {
@@ -152,10 +156,5 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     if (q) look({ q, entered: true });
   });
 
-  /** Puts the list away, keeping what was typed and the lights on the map. */
-  const hide = () => {
-    results.hidden = true;
-  };
-
-  return { clear, hide, cancel };
+  return { clear, cancel, collapse };
 }

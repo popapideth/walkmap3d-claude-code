@@ -1,5 +1,5 @@
 /** Where each house is drawn: for labels, tapping and flying to it. Takes the arranged map. */
-import { clampState, mapToWorld, pose, project, rayThrough, type Ndc, type Params, type State } from '../camera/math.ts';
+import { mapToWorld, pose, project, rayThrough, type Ndc, type Params, type State } from '../camera/math.ts';
 import { HALF_DEPTH, halfWidth } from '../map/arrange.ts';
 import { displayPoint } from '../map/layout.ts';
 import type { HouseType, Mark, MapData } from '../map/types.ts';
@@ -9,8 +9,6 @@ export type Anchor = {
   x: number; z: number; halfW: number; halfD: number; height: number; labelY: number;
 };
 
-/** How close a house is shown when flown to. */
-const FLY_T = 0.85;
 /** Walls and roof together. */
 const HEIGHT = 3;
 
@@ -85,19 +83,14 @@ export function pickHouse(
 }
 
 /**
- * The view that shows this house, close up, at `focus` on the screen. Kept within the map's limits,
- * unless that would leave the house where `covered` says something is on top of it.
+ * The view at zoom `t` that puts this house at `focus` on the screen. Not held inside the map's
+ * limits: a house at the edge of the village has to be in the middle too.
  */
-export function flyTo(
-  a: Anchor, p: Params, aspect: number, focus: Ndc, covered?: (at: Ndc) => boolean, t = FLY_T,
-): State {
+export function flyTo(a: Anchor, p: Params, aspect: number, focus: Ndc, t: number): State {
   const s = { t, x: 0, z: 0 };
   // Where the line of sight through `focus` passes 1 unit above the ground, about mid house.
   const { position } = pose(s, p);
   const dir = rayThrough(s, p, focus.nx, focus.ny, aspect);
   const k = (1 - position.y) / dir[1];
-  const exact = { t: s.t, x: a.x - dir[0] * k, z: a.z - (position.z + dir[2] * k) };
-  const kept = clampState(exact, p, aspect);
-  const at = covered && project(kept, p, aspect, { x: a.x, y: 1, z: a.z });
-  return covered && (!at || covered(at)) ? exact : kept;
+  return { t, x: a.x - dir[0] * k, z: a.z - (position.z + dir[2] * k) };
 }

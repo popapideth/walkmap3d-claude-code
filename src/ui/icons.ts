@@ -1,7 +1,7 @@
 /** Small pictures in the colours of the 3D models. Fixed shapes only, no text from data. */
 import type { HouseType } from '../map/types.ts';
 
-export type IconName = HouseType | 'temple' | 'bank' | 'school' | 'volunteer' | 'village_head' | 'person' | 'man' | 'woman';
+export type IconName = HouseType | 'temple' | 'bank' | 'school' | 'volunteer' | 'village_head' | 'person' | 'man' | 'woman' | 'search';
 
 const path = (d: string, fill: string) => `<path d="${d}" fill="${fill}"/>`;
 const rect = (x: number, y: number, w: number, h: number, fill: string) =>
@@ -34,6 +34,7 @@ const ICONS: Record<IconName, string> = {
   volunteer: path('M12 2 20 12 12 22 4 12z', '#ffd21f') + path('M12 2 20 12H12z', '#ffe680'),
   village_head: path('M3 19 2 7l6 5 4-8 4 8 6-5-1 12z', '#ffb000'),
   person: person('#5b7690'),
+  search: '<path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM15 15l6 6" fill="none" stroke="#1769c2" stroke-width="2.8" stroke-linecap="round"/>',
   man: person('#1769c2'),
   woman: circle(12, 7, 4.5, '#d6489a') + path('M12 12 4 22h16z', '#d6489a'),
 };

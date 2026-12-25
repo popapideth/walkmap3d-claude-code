@@ -2,6 +2,7 @@
 import type { DataSource, Household, Member } from '../data/types.ts';
 import type { MapData } from '../map/types.ts';
 import { houseAnchors, type Anchor } from './anchors.ts';
+import { LEGEND } from './chrome.ts';
 import { el, latest } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 
@@ -22,10 +23,17 @@ const memberText = (m: Member) => ({
   ],
 });
 
+/** What the place is, as the symbol key names it. A home with a mark is named by the mark. */
+function kindsOf({ type, marks }: Anchor) {
+  const names: IconName[] = type === 'house' && marks.length ? [...marks] : [...marks, type];
+  return names.map((name) => ({ icon: name, label: LEGEND.find(([i]) => i === name)![1] }));
+}
+
 /** Everything the window says. `sharedCount`: houses on the map with this number. */
 export function windowText(house: Anchor, data: Household, sharedCount: number) {
   return {
     title: house.no === null ? 'บ้านไม่มีเลขที่' : `บ้านเลขที่ ${house.no}`,
+    kinds: kindsOf(house),
     notes: sharedCount > 1 ? [`บ้านเลขที่นี้มี ${sharedCount} หลังในแผนที่`] : [],
     count: data.members.length,
     empty: data.household_id === null ? 'ยังไม่มีข้อมูล' : null,
@@ -76,7 +84,9 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
     const shared = house.no === null ? 0 : [...anchors.values()].filter((a) => a.no === house.no).length;
     const text = windowText(house, data, shared);
     const body = el('div', 'body');
-    body.append(...text.notes.map((n) => el('p', 'note', n)), el('p', 'badge', 'ข้อมูลสมมติ'));
+    const kinds = el('div', 'kinds');
+    kinds.append(...text.kinds.map((k) => row('kind', k.icon, k.label)));
+    body.append(kinds, ...text.notes.map((n) => el('p', 'note', n)), el('p', 'badge', 'ข้อมูลสมมติ'));
 
     const say = el('p', 'note');
     const later = () => (say.textContent = 'ยังใช้ไม่ได้ จะทำในเฟส 5');

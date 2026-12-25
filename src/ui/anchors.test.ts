@@ -29,7 +29,7 @@ describe('pickHouse', () => {
     const bad: string[] = [];
     for (const [w, h] of SCREENS) {
       for (const a of anchors) {
-        const s = flyTo(a, P, w / h, { nx: 0, ny: 0 });
+        const s = flyTo(a, P, w / h, { nx: 0, ny: 0 }, 0.85);
         const [px, py] = pixel(s, w, h, { x: a.x, y: 2, z: a.z });
         const got = pickHouse(anchors, s, P, w, h, px, py);
         if (got !== a.id) bad.push(`${w}x${h} ${a.id}: ${got}`);
@@ -58,7 +58,7 @@ describe('pickHouse', () => {
 describe('flyTo', () => {
   it('puts the house where asked', () => {
     const middle = anchors.reduce((a, b) => (Math.hypot(a.x, a.z) < Math.hypot(b.x, b.z) ? a : b));
-    const s = flyTo(middle, P, 1.6, { nx: -0.3, ny: 0 });
+    const s = flyTo(middle, P, 1.6, { nx: -0.3, ny: 0 }, 0.85);
     expect(s.t).toBe(0.85);
     const n = project(s, P, 1.6, { x: middle.x, y: 1, z: middle.z })!;
     expect(n.nx).toBeCloseTo(-0.3, 1);
