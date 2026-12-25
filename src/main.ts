@@ -5,6 +5,9 @@ import { attachControls } from './controls.ts';
 import type { MapData } from './map/types.ts';
 import { validateMap } from './map/validate.ts';
 import { buildScene } from './scene.ts';
+import { arrange } from './map/arrange.ts';
+import { houseAnchors, pickHouse } from './ui/anchors.ts';
+import { createLayer } from './ui/labels.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#map')!;
 
@@ -41,12 +44,23 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   let dirty = true;
   let showZoom = (_t: number) => {};
 
+  const drawn = arrange(map);
+  const anchors = houseAnchors(drawn);
+  const layer = createLayer(document.querySelector<HTMLElement>('#overlay')!, anchors);
+  const select = (id: string | null) => {
+    layer.setSelected(id);
+    dirty = true;
+  };
+
   const set = (next: State) => {
     state = next;
     dirty = true;
   };
 
   attachControls(canvas, {
+    tap(px, py) {
+      select(layer.labelAt(px, py) ?? pickHouse(anchors, state, params, innerWidth, innerHeight, px, py));
+    },
     pan(from, to) {
       goal = null;
       atHome = false;
@@ -108,6 +122,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     dirty = false;
     applyPose(camera, state, params, innerWidth, innerHeight);
     renderer.render(scene, camera);
+    layer.update(state, params, innerWidth, innerHeight);
     showZoom(state.t);
   });
 

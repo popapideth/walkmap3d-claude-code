@@ -1,0 +1,12 @@
+/* House numbers and the glow round a house. Both let pointer events through to the map. */
+.labels, .glows { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.house-label {
+  position: absolute; top: 0; left: 0; height: 18px; border: 1px solid #17324d55; border-radius: 6px;
+  background: #fffffff0; font-size: 12px; font-weight: 700; line-height: 16px; text-align: center; white-space: nowrap;
+}
+.house-label.on { border-color: #b45309; background: #fde047; }
+.glow {
+  position: absolute; top: 0; left: 0; border: 3px solid #fde047; border-radius: 10px;
+  box-shadow: 0 0 12px 4px #fde047cc, inset 0 0 10px #fde04799;
+}
+.glow.selected { border-color: #fff; box-shadow: 0 0 14px 6px #f59e0b, inset 0 0 10px #fde047; }
