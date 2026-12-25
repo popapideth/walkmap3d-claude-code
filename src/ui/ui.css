@@ -271,3 +271,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 @media (min-width: 1110px) and (min-height: 500px) {
   .title { zoom: calc(var(--ui, 1) * 0.9); }
 }
+
+/* Computers: the symbol key a tenth smaller (the user's choice). */
+@media (min-width: 701px) and (min-height: 500px) {
+  .legend { zoom: calc(var(--ui, 1) * 0.9); }
+}
