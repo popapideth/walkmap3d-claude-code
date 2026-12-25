@@ -3,7 +3,7 @@ import { LAND_END_Z, mapToWorld } from './camera/math.ts';
 import { arrange, arrangedPoint } from './map/arrange.ts';
 import { displayPoint } from './map/layout.ts';
 import { bankZ, nearBank, RIVER_WIDTH, TREE_STRIP } from './map/river.ts';
-import { soiName } from './map/soi.ts';
+import { aboveRoad, soiName } from './map/soi.ts';
 import { castShadows, villageDetail } from './models/detail.ts';
 import { CROWN_DARK, CROWN_GOLD, CROWN_POINTS, CROWN_SCALE, CROWN_TIPS } from './models/crown.ts';
 import { painted } from './models/kit.ts';
@@ -362,10 +362,11 @@ export function buildScene(source: MapData) {
   }
   scene.add(...rows, fields());
 
+  const mainPoints = map.roads.find((r) => r.name === MAIN_ROAD_NAME)!.points;
   for (const r of map.roads) {
     if (r.name !== MAIN_ROAD_NAME) {
       scene.add(road(r.points, r.width * 0.1 + 0.45, '#e9e4d3', 0.09), road(r.points, r.width * 0.1, '#8f949b', 0.12));
-      if (r.name) scene.add(soiSign(r.name, r.points, r.width * 0.1));
+      if (r.name) scene.add(soiSign(r.name, aboveRoad(r.points, mainPoints), r.width * 0.1));
     } else {
       scene.add(across(r.points, r.width * 0.1, '#5c6168', 0.15));
       scene.add(across(r.points, 0.5, '#f4f1e4', 0.2));

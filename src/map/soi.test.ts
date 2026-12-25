@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { soiName, underName } from './soi.ts';
+import { aboveRoad, soiName, underName } from './soi.ts';
 
 describe('soiName', () => {
   it('lies half way along the soi, not at the middle point of its list', () => {
@@ -31,5 +31,15 @@ describe('soiName', () => {
     expect(at(5, 50 + name.length / 2 + 0.5)).toBe(true); // a dash here would reach into the name
     expect(at(5, 50 + name.length / 2 + 1.2)).toBe(false);
     expect(at(9, 50)).toBe(false); // another road beside it
+  });
+});
+
+describe('aboveRoad', () => {
+  const main: [number, number][] = [[0, 600], [2000, 640]];
+  it('keeps the part of a soi above the main road, where the paper map writes its name', () => {
+    expect(aboveRoad([[1000, 200], [1000, 500], [1000, 1400]], main)).toEqual([[1000, 200], [1000, 500], [1000, 620]]);
+  });
+  it('leaves a soi that stops short of the main road as it is', () => {
+    expect(aboveRoad([[500, 200], [500, 590]], main)).toEqual([[500, 200], [500, 590]]);
   });
 });

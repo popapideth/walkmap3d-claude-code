@@ -13,6 +13,28 @@ export function underName(p: Point, name: ReturnType<typeof soiName>) {
   return Math.abs(dx * ux + dz * uz) < name.length / 2 + AIR && Math.abs(dz * ux - dx * uz) < name.height / 2;
 }
 
+/**
+ * The part of a soi between the river side and the main road, in map image pixels. The paper map
+ * names no soi below the main road, so no name is painted there.
+ */
+export function aboveRoad(path: [number, number][], main: [number, number][]) {
+  const [[ax, ay], [bx, by]] = [main[0], main[main.length - 1]];
+  const under = ([x, y]: [number, number]) => y - (ay + ((by - ay) * (x - ax)) / (bx - ax));
+  const kept: [number, number][] = [];
+  for (const p of path) {
+    const last = kept[kept.length - 1];
+    if (under(p) <= 0) kept.push(p);
+    else {
+      if (last) {
+        const t = under(last) / (under(last) - under(p));
+        kept.push([last[0] + (p[0] - last[0]) * t, last[1] + (p[1] - last[1]) * t]);
+      }
+      break;
+    }
+  }
+  return kept;
+}
+
 /** `angle` turns the words about the upright axis; 0 reads towards +x. `length` runs along the road. */
 export function soiName(name: string, road: Point[], width: number) {
   const steps = road.slice(1).map((b, i) => ({ a: road[i], b, long: Math.hypot(b.x - road[i].x, b.z - road[i].z) }));

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fromSegment } from '../map/arrange.ts';
-import { soiName, underName } from '../map/soi.ts';
+import { aboveRoad, soiName, underName } from '../map/soi.ts';
 import { MAIN_ROAD_NAME, type MapData } from '../map/types.ts';
 import { box, solid, world } from './kit.ts';
 import { ribbon } from './ribbon.ts';
@@ -161,8 +161,9 @@ export function villageDetail(map: MapData) {
   });
   const roads = joinRoads(drawn);
   // the centre line stops where a soi's name is painted
-  const names = map.roads.flatMap((r) =>
-    r.name && r.name !== MAIN_ROAD_NAME ? [soiName(r.name, r.points.map((p) => world(...p)), r.width * 0.1)] : []);
+  const mainPoints = map.roads.find((r) => r.name === MAIN_ROAD_NAME)!.points;
+  const names = map.roads.flatMap((r) => r.name && r.name !== MAIN_ROAD_NAME
+    ? [soiName(r.name, aboveRoad(r.points, mainPoints).map((p) => world(...p)), r.width * 0.1)] : []);
   const homes = map.houses.map((h) => ({ ...h, ...world(h.u, h.v) }));
   const onRoad = roadTest(roads);
   const kerbs: THREE.BufferGeometry[] = [];
