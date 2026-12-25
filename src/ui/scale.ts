@@ -5,3 +5,13 @@ const LEAST = 0.72;
 
 export const uiScale = (width: number, height: number) =>
   Math.max(LEAST, Math.min(1, width / FULL.width, height / FULL.height));
+
+/** A tablet held upright (744x1133 to 1024x1366) or a large computer screen: the user's choice. */
+export function screenKind(width: number, height: number): 'tablet' | 'wide' | '' {
+  if (width > 700 && width <= 1024 && height >= 1000 && height > width) return 'tablet';
+  // 850: a 1920x1080 screen less the browser's bars
+  return width >= 1700 && height >= 850 ? 'wide' : '';
+}
+
+/** How much larger everything over the map is on an upright tablet. */
+export const tabletScale = (width: number, height: number) => (screenKind(width, height) === 'tablet' ? 1.2 : 1);

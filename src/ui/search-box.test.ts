@@ -53,6 +53,21 @@ describe('a chosen house', () => {
   });
 });
 
+describe('a chosen house on an upright tablet', () => {
+  it('has the window, a fifth wider there, beside it without covering it', () => {
+    for (const [w, h] of [[744, 1133], [820, 1180], [1024, 1366]]) {
+      const card = CARD * 1.2;
+      const bad: string[] = [];
+      for (const a of anchors) {
+        const box = screenBox(a, houseView(a, P, w, h), P, w, h)!;
+        const left = cardLeft(box.right, w, card);
+        if (!(box.left > 0 && left - box.right >= 8 && left + card <= w - 8)) bad.push(`${a.id} ${box.left.toFixed()} ${(left - box.right).toFixed()}`);
+      }
+      expect(bad.slice(0, 5), `${w}x${h}`).toEqual([]);
+    }
+  });
+});
+
 describe('nextStep', () => {
   const hit = (houseId: string) => ({ houseId, title: houseId, note: '', where: '' });
   it('only lists a single match while the number is still being typed', () => {

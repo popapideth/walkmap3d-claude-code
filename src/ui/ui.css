@@ -289,3 +289,31 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 @media (max-width: 1000px) {
   .off-screen { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
+
+/* An upright phone wider than 360: the name grows with the screen, to look as it does at 360. */
+@media (max-width: 700px) and (orientation: portrait) {
+  .title { padding: clamp(7px, 1.944vw, 8.4px) clamp(11px, 3.056vw, 13px); }
+  .title h1 { font-size: clamp(16.5px, 4.583vw, 19.7px); }
+  .title p, .title p:first-of-type { font-size: clamp(12px, 3.333vw, 14.3px); }
+}
+
+/*
+ * The user's choice of sizes by screen; data-screen is set from ui/scale.ts.
+ * An upright tablet: everything over the map a fifth larger. zoom scales a box's offsets too, so
+ * boxes given the same factor keep their places; the window's --beside is already on screen.
+ */
+[data-screen='tablet'] .title, [data-screen='tablet'] .roofs { zoom: calc(var(--ui, 1) * 1.2); }
+[data-screen='tablet'] .legend { zoom: calc(var(--ui, 1) * 0.9 * 1.2); }
+[data-screen='tablet'] .summary, [data-screen='tablet'] .summary-button { zoom: calc((1 + var(--ui, 1)) / 2 * 1.2); }
+[data-screen='tablet'] #home, [data-screen='tablet'] #compass, [data-screen='tablet'] .search,
+[data-screen='tablet'] .off-screen { zoom: 1.2; }
+[data-screen='tablet'] .house-window { zoom: 1.2; left: calc(var(--beside, 0px) / 1.2); }
+
+/* A large computer screen: name, symbol key and roof count a fifth larger. */
+[data-screen='wide'] .title, [data-screen='wide'] .legend { zoom: calc(var(--ui, 1) * 0.9 * 1.2); }
+[data-screen='wide'] .roofs { zoom: 1.2; }
+/* and the summary as wide as the search box and home button above it, edges in line */
+[data-screen='wide'] .summary {
+  zoom: 1.25; width: 288px; /* 360 on screen */
+  top: calc((144px + env(safe-area-inset-top)) / 1.25); right: calc((16px + env(safe-area-inset-right)) / 1.25);
+}

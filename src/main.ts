@@ -13,7 +13,7 @@ import { mountChrome } from './ui/chrome.ts';
 import { mountSummary } from './ui/summary.ts';
 import { createSearchBox, isPhone, dropsSearch, listCovers, NARROW } from './ui/search-box.ts';
 import { bestView, coveredBy, groupView, houseView, offScreen } from './ui/fit.ts';
-import { uiScale } from './ui/scale.ts';
+import { screenKind, uiScale } from './ui/scale.ts';
 import { createOffScreen } from './ui/off-screen.ts';
 import { createLayer } from './ui/labels.ts';
 import { mockSource } from './data/mock.ts';
@@ -238,8 +238,9 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   });
 
   const resize = () => {
-    // only the computer styles in ui.css read this
+    // only the computer styles in ui.css read these
     document.documentElement.style.setProperty('--ui', String(uiScale(innerWidth, innerHeight)));
+    document.documentElement.dataset.screen = screenKind(innerWidth, innerHeight);
     // a big screen has far more pixels to fill than a phone, so it is drawn a little less sharp
     renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth > 1000 ? 1.25 : 2));
     renderer.setSize(innerWidth, innerHeight, false);
