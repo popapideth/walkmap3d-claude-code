@@ -579,11 +579,17 @@ function bankModel(l: Landmark) {
   return group;
 }
 
+/** Marks a model that may be faded when it hides the chosen house. */
+const building = (model: THREE.Group) => {
+  model.userData.building = true;
+  return model;
+};
+
 export function villageModels(map: MapData, styled: Set<string>, moved: (p: XY) => XY) {
   const houses = map.houses.filter((h) => styled.has(h.id));
   const bank = map.landmarks.find((l) => l.type === 'bank')!;
   const group = new THREE.Group();
-  group.add(...homes(houses), ...greenery(map, houses, bank, moved), ...nameSigns(houses), bankModel(bank));
+  group.add(...homes(houses), ...greenery(map, houses, bank, moved), ...nameSigns(houses), building(bankModel(bank)));
   if (DONE_ZONES.includes('A2')) group.add(trafficLight());
   if (DONE_ZONES.includes('B1')) {
     const river = sign('แม่น้ำยม', 9, 2.2, '#1d5f99');
@@ -592,9 +598,9 @@ export function villageModels(map: MapData, styled: Set<string>, moved: (p: XY) 
     group.add(river);
   }
   const school = map.landmarks.find((l) => l.type === 'school');
-  if (school && hasModel(school)) group.add(schoolModel(school));
+  if (school && hasModel(school)) group.add(building(schoolModel(school)));
   const temple = map.landmarks.find((l) => l.type === 'temple');
-  if (temple && hasModel(temple)) group.add(templeModel(temple));
+  if (temple && hasModel(temple)) group.add(building(templeModel(temple)));
   const cane = map.landmarks.find((l) => l.type === 'sugarcane');
   if (cane && hasModel(cane)) group.add(sugarcaneField(cane));
   const banana = map.landmarks.find((l) => l.type === 'banana');

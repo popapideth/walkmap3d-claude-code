@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { applyPose } from './camera/apply.ts';
-import { DEFAULTS, homeState, onLand, panBy, zoomAt, type Ndc, type State } from './camera/math.ts';
+import { DEFAULTS, homeState, onLand, panBy, pose, zoomAt, type Ndc, type State } from './camera/math.ts';
 import { attachControls } from './controls.ts';
 import type { MapData } from './map/types.ts';
 import { validateMap } from './map/validate.ts';
 import { buildScene } from './scene.ts';
+import { inTheWay, setFaded, sightTargets } from './models/fade.ts';
 import { arrange } from './map/arrange.ts';
 import { flyTo, houseAnchors, pickHouse, type Anchor, screenBox } from './ui/anchors.ts';
 import { phoneQuery, search } from './ui/search.ts';
@@ -12,6 +13,7 @@ import { mountChrome } from './ui/chrome.ts';
 import { mountSummary } from './ui/summary.ts';
 import { createSearchBox, isPhone, dropsSearch, listCovers, NARROW } from './ui/search-box.ts';
 import { bestView, coveredBy, groupView, houseView, offScreen } from './ui/fit.ts';
+import { uiScale } from './ui/scale.ts';
 import { createOffScreen } from './ui/off-screen.ts';
 import { createLayer } from './ui/labels.ts';
 import { mockSource } from './data/mock.ts';
@@ -75,6 +77,20 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     const to = onLand(now, params, aspect());
     if (to.z !== now.z) goal = { kind: 'view', to };
   };
+  const buildings: THREE.Object3D[] = [];
+  scene.traverse((o) => {
+    if (o.userData.building) buildings.push(o);
+  });
+  /** On a phone, what would hide the chosen house once the view has got there is seen through. */
+  const seeThrough = (a: Anchor | null, view: State) => {
+    let hiding: THREE.Object3D[] = [];
+    if (a && isPhone(innerWidth, innerHeight)) {
+      const { x, y, z } = pose(view, params).position;
+      hiding = inTheWay(buildings, new THREE.Vector3(x, y, z), sightTargets(a));
+    }
+    for (const b of buildings) setFaded(b, hiding.includes(b));
+    dirty = true;
+  };
   const select = (id: string | null) => {
     if (id !== kept?.id) kept = null;
     if (id) several = false;
@@ -83,6 +99,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     // out of the way until the user opens it again
     if (id && isPhone(innerWidth, innerHeight)) key.open = false;
     windowOpen = id !== null;
+    if (!id) seeThrough(null, state);
     layer.setSelected(id);
     if (id) houseWindow.open(id);
     else houseWindow.close();
@@ -101,6 +118,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     kept = a;
     const to = viewOf(a);
     stand(a, to);
+    seeThrough(a, to);
     goal = { kind: 'view', to };
     atHome = false;
   };
@@ -220,6 +238,8 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   });
 
   const resize = () => {
+    // only the computer styles in ui.css read this
+    document.documentElement.style.setProperty('--ui', String(uiScale(innerWidth, innerHeight)));
     // a big screen has far more pixels to fill than a phone, so it is drawn a little less sharp
     renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth > 1000 ? 1.25 : 2));
     renderer.setSize(innerWidth, innerHeight, false);
@@ -231,6 +251,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
       goal = null;
       state = viewOf(kept);
       stand(kept, state);
+      seeThrough(kept, state);
     }
     dirty = true;
   };

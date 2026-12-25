@@ -61,8 +61,28 @@ describe('search', () => {
     for (const [q, kind] of [['สมมติหนึ่ง', 'name'], ['หอบหืด', 'disease']] as const) {
       const people = await source.searchPeople(q, kind);
       const hits = await find(q);
-      expect(hits.map((h) => h.houseId)).toEqual(people.map((p) => p.house_id));
-      expect(hits.map((h) => h.note)).toEqual(people.map((p) => `ตรง ${p.matched_names.length} คน`));
+      const lines = (ids: string[], counts: string[]) => ids.map((id, i) => `${id} ${counts[i]}`).sort();
+      expect(lines(hits.map((h) => h.houseId), hits.map((h) => h.note))).toEqual(
+        lines(people.map((p) => p.house_id), people.map((p) => `ตรง ${p.matched_names.length} คน`)));
+    }
+  });
+
+  it('groups them by soi, numbers in order, the houses without a number last', async () => {
+    for (const q of ['เบาหวาน', 'หอบหืด', 'ความดันโลหิตสูง', 'สมมติหนึ่ง']) {
+      const hits = await find(q);
+      expect(hits.length, q).toBeGreaterThan(1);
+      const bare = hits.filter((h) => h.title === 'บ้านไม่มีเลขที่');
+      expect(hits.slice(hits.length - bare.length), q).toEqual(bare);
+      expect(bare.map((h) => h.group), q).toEqual(bare.map(() => 'บ้านไม่มีเลขที่'));
+      const numbered = hits.slice(0, hits.length - bare.length);
+      expect(numbered.map((h) => h.group), q).toEqual(numbered.map((h) => h.where));
+      const groups = numbered.map((h) => h.group!);
+      // each soi's houses stand together, the sois in order
+      expect(groups, q).toEqual([...groups].sort((a, b) => a.localeCompare(b, 'th', { numeric: true })));
+      for (const g of new Set(groups)) {
+        const titles = numbered.filter((h) => h.group === g).map((h) => h.title);
+        expect(titles, `${q} ${g}`).toEqual([...titles].sort((a, b) => a.localeCompare(b, 'th', { numeric: true })));
+      }
     }
   });
 

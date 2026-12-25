@@ -4,11 +4,23 @@ import type { House, MapData } from '../map/types.ts';
 import { normalizeNo } from '../map/validate.ts';
 import { whereAbout } from './where.ts';
 
-export type Hit = { houseId: string; title: string; note: string; where: string };
+/** `group`: the heading it is listed under, when the list is grouped. */
+export type Hit = { houseId: string; title: string; note: string; where: string; group?: string };
+
+const NO_NUMBER = 'บ้านไม่มีเลขที่';
+const inOrder = (a: string, b: string) => a.localeCompare(b, 'th', { numeric: true });
+
+/** By soi and then by number; the houses without one at the very end (the user's choice). */
+const bySoi = (hits: Hit[]): Hit[] => {
+  const bare = (h: Hit) => Number(h.title === NO_NUMBER);
+  return hits
+    .map((h) => ({ ...h, group: bare(h) ? NO_NUMBER : h.where }))
+    .sort((a, b) => bare(a) - bare(b) || inOrder(a.group, b.group) || inOrder(a.title, b.title));
+};
 
 const hit = (h: { id: string; no: string | null }, note: string, where: string): Hit => ({
   houseId: h.id,
-  title: h.no === null ? 'บ้านไม่มีเลขที่' : `บ้านเลขที่ ${h.no}`,
+  title: h.no === null ? NO_NUMBER : `บ้านเลขที่ ${h.no}`,
   note,
   where,
 });
@@ -39,8 +51,8 @@ export async function search(query: string, map: MapData, source: DataSource): P
     people.set(p.house_id, { id: p.house_id, no: p.house_no, count });
   }
   const listed = new Set(shops.map((s) => s.houseId));
-  return [...shops, ...[...people.values()].filter((p) => !listed.has(p.id)).map((p) => {
+  return [...shops, ...bySoi([...people.values()].filter((p) => !listed.has(p.id)).map((p) => {
     const house = byId.get(p.id);
     return hit(p, `ตรง ${p.count} คน`, house ? whereAbout(house, map) : '');
-  })];
+  }))];
 }

@@ -139,18 +139,22 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     if (step.kind === 'message') return message(step.text);
     on.found(hits.map((h) => h.houseId));
     const list = el('ul');
-    list.append(...hits.map((h) => {
+    let heading = '';
+    list.append(...hits.flatMap((h) => {
       const b = el('button');
       b.type = 'button';
       // the soi under the number: two houses of one number are told apart by it
       const name = el('span', 'name', h.title);
-      name.append(el('small', '', h.where));
+      // said by the heading above, when there is one
+      if (h.where !== h.group) name.append(el('small', '', h.where));
       b.append(name);
       if (h.note) b.append(el('span', '', h.note));
       b.addEventListener('click', () => choose(h.houseId));
       const li = el('li');
       li.append(b);
-      return li;
+      if (!h.group || h.group === heading) return [li];
+      heading = h.group;
+      return [el('li', 'group', heading), li];
     }));
     const head = el('p', '', `พบ ${hits.length} หลัง`);
     // counts of matching people come from the made-up households
