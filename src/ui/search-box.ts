@@ -57,14 +57,11 @@ export function nextStep(q: string, hits: Hit[], entered: boolean) {
 /** Opening a house the search did not find means the user has moved on: its lights go out. */
 export const dropsSearch = (found: string[], chosen: string) => found.length > 0 && !found.includes(chosen);
 
-/** Two ways of listing several houses on a phone, on trial side by side: the user will pick one. */
-export type ListStyle = 'bar' | 'sheet' | null;
-export const listStyle = (path: string): ListStyle => {
-  const at = path.replace(/\/$/, '');
-  return at === '/a' ? 'bar' : at === '/b' ? 'sheet' : null;
-};
-/** Height the list takes at the bottom of the screen; ui.css draws it this tall. */
-export const listCovers = (style: 'bar' | 'sheet', height: number) => (style === 'bar' ? 64 : Math.round(height * 0.42));
+/** Height a phone's list of several houses takes at the bottom of the screen; ui.css draws it this tall. */
+export const listCovers = (height: number) => Math.round(height * 0.42);
+
+/** How much of the page's bottom the on-screen keyboard hides; `shown` and `top` are the visual viewport's. */
+export const keyboardHeight = (page: number, shown: number, top: number) => Math.max(0, Math.round(page - shown - top));
 
 type Handlers = {
   /** A new search is showing its results: the house window belongs to an older one. */
@@ -78,8 +75,7 @@ type Handlers = {
   clear(): void;
 };
 
-export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<Hit[]>, on: Handlers, style: ListStyle = null) {
-  if (style) document.body.dataset.list = style;
+export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<Hit[]>, on: Handlers) {
   const form = el('form', 'search');
   const input = el('input');
   input.type = 'search';
@@ -113,8 +109,11 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
   };
 
   let timer = 0;
+  /** Puts a phone's list of several houses back as it first came up; null when there is none. */
+  let again: { q: string; show(): void } | null = null;
 
   const message = (text: string) => {
+    again = null;
     results.className = 'results';
     results.replaceChildren(el('p', '', text));
     results.hidden = false;
@@ -153,17 +152,28 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     if (hits.some((h) => h.note.startsWith('ตรง '))) head.append(el('span', 'badge', 'ข้อมูลสมมติ'));
     const many = hits.length > 1;
     results.className = many ? 'results many' : 'results';
-    const low = many && style !== null && innerWidth <= NARROW;
-    if (low && style === 'bar') {
-      // only the count shows until it is tapped
-      results.classList.add('folded');
+    again = null;
+    // on a phone the list stands at the bottom, and can be folded down to its count
+    const low = many && innerWidth <= NARROW;
+    if (low) {
       const fold = el('button', 'fold', `พบ ${hits.length} หลัง`);
       fold.type = 'button';
-      fold.setAttribute('aria-expanded', 'false');
+      fold.setAttribute('aria-expanded', 'true');
       fold.addEventListener('click', () => {
         fold.setAttribute('aria-expanded', String(!results.classList.toggle('folded')));
       });
       head.firstChild!.replaceWith(fold);
+      again = {
+        q,
+        show() {
+          results.classList.remove('folded');
+          fold.setAttribute('aria-expanded', 'true');
+          results.scrollTop = 0;
+          unfold(true);
+          results.hidden = false;
+          on.several(hits.map((h) => h.houseId), input.getBoundingClientRect().bottom);
+        },
+      };
     }
     results.replaceChildren(head, list);
     results.hidden = false;
@@ -191,6 +201,13 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     on.clear();
   };
 
+  // pressing in the list leaves the keyboard up, or the list would move from under the finger
+  results.addEventListener('mousedown', (e) => e.preventDefault());
+  // a list at the bottom rides on top of the keyboard while one is up
+  const seen = window.visualViewport;
+  seen?.addEventListener('resize', () => {
+    document.documentElement.style.setProperty('--keys', `${keyboardHeight(innerHeight, seen.height, seen.offsetTop)}px`);
+  });
   input.addEventListener('input', () => {
     clearTimeout(timer);
     const q = input.value.trim();
@@ -215,5 +232,10 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     if (q) look({ q, entered: true });
   });
 
-  return { clear, cancel, collapse };
+  /** The house window was closed: back to the list it was chosen from, if that search still stands. */
+  const restore = () => {
+    if (again && again.q === input.value.trim()) again.show();
+  };
+
+  return { clear, cancel, collapse, restore };
 }

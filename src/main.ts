@@ -10,7 +10,7 @@ import { flyTo, houseAnchors, pickHouse, type Anchor, screenBox } from './ui/anc
 import { search } from './ui/search.ts';
 import { mountChrome } from './ui/chrome.ts';
 import { mountSummary } from './ui/summary.ts';
-import { createSearchBox, isPhone, dropsSearch, listStyle, listCovers, NARROW } from './ui/search-box.ts';
+import { createSearchBox, isPhone, dropsSearch, listCovers, NARROW } from './ui/search-box.ts';
 import { coveredBy, groupView, houseView, offScreen } from './ui/fit.ts';
 import { createOffScreen } from './ui/off-screen.ts';
 import { createLayer } from './ui/labels.ts';
@@ -86,7 +86,10 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     if (id) summary.fold();
     dirty = true;
   };
-  const houseWindow = createHouseWindow(document.body, source, drawn, () => select(null));
+  const houseWindow = createHouseWindow(document.body, source, drawn, () => {
+    select(null);
+    searchBox.restore();
+  });
   /** Open a house and bring it to the middle of what its window leaves free. */
   const go = (id: string) => {
     const a = anchors.find((x) => x.id === id);
@@ -115,7 +118,6 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   left.addEventListener('focusin', () => summary.fold());
   mountChrome(left, map);
   const key = left.querySelector('details')!;
-  const style = listStyle(location.pathname);
   const searchBox = createSearchBox(left, (q) => search(q, drawn, source), {
     dismiss() {
       select(null);
@@ -125,7 +127,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     },
     several(ids, listBottom) {
       const houses = anchors.filter((a) => ids.includes(a.id));
-      const low = innerWidth <= NARROW && style ? listCovers(style, innerHeight) : undefined;
+      const low = innerWidth <= NARROW ? listCovers(innerHeight) : undefined;
       const covers = coveredBy(innerWidth, innerHeight, listBottom, low);
       fly(groupView(houses, params, innerWidth, innerHeight, covers));
       several = true;
@@ -135,7 +137,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     clear() {
       setFound([]);
     },
-  }, style);
+  });
   const setFound = (ids: string[]) => {
     found = anchors.filter((a) => ids.includes(a.id));
     several = false;
@@ -149,8 +151,8 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   };
   /** Bring a found house to the middle of the screen without opening it. */
   const pointTo = createOffScreen(document.body, (a) => {
-    // the trial lists stay: they are not in the way
-    if (!style || innerWidth > NARROW) searchBox.collapse();
+    // a phone's list stays: it is at the bottom, out of the way
+    if (innerWidth > NARROW) searchBox.collapse();
     fly(onLand(flyTo(a, params, aspect(), { nx: 0, ny: -0.1 }, state.t), params, aspect()));
   });
 

@@ -5,7 +5,7 @@ import { arrange } from '../map/arrange.ts';
 import type { MapData } from '../map/types.ts';
 import { houseView } from './fit.ts';
 import { flyTo, houseAnchors, screenBox } from './anchors.ts';
-import { CARD, cardLeft, dropsSearch, focusFor, listStyle, listCovers, nextStep, selectZoom } from './search-box.ts';
+import { CARD, cardLeft, dropsSearch, focusFor, listCovers, keyboardHeight, nextStep, selectZoom } from './search-box.ts';
 
 const anchors = houseAnchors(arrange(data as unknown as MapData));
 
@@ -83,14 +83,13 @@ describe('dropsSearch', () => {
   });
 });
 
-describe('two lists on trial for phones', () => {
-  it('picks one by the address, and leaves the usual address alone', () => {
-    expect(listStyle('/a')).toBe('bar');
-    expect(listStyle('/b/')).toBe('sheet');
-    expect(listStyle('/')).toBeNull();
+describe('the list of several houses on a phone', () => {
+  it('covers the bottom of the screen, 42% of it as in ui.css', () => {
+    expect(listCovers(812)).toBe(341);
   });
-  it('knows how much of the bottom of the screen each covers', () => {
-    expect(listCovers('bar', 812)).toBe(64);
-    expect(listCovers('sheet', 812)).toBe(341); // 42%, as in ui.css
+  it('stands above the on-screen keyboard, which covers the page without resizing it', () => {
+    expect(keyboardHeight(812, 500, 0)).toBe(312);
+    expect(keyboardHeight(812, 812, 0)).toBe(0);
+    expect(keyboardHeight(812, 500, 320)).toBe(0); // the page scrolled up past the keyboard
   });
 });
