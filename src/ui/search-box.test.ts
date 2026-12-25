@@ -5,6 +5,7 @@ import { arrange } from '../map/arrange.ts';
 import type { MapData } from '../map/types.ts';
 import { houseView } from './fit.ts';
 import { flyTo, houseAnchors, screenBox } from './anchors.ts';
+import { tabletScale } from './scale.ts';
 import { CARD, cardLeft, dropsSearch, focusFor, listCovers, keyboardHeight, nextStep, selectZoom } from './search-box.ts';
 
 const anchors = houseAnchors(arrange(data as unknown as MapData));
@@ -54,9 +55,9 @@ describe('a chosen house', () => {
 });
 
 describe('a chosen house on an upright tablet', () => {
-  it('has the window, a fifth wider there, beside it without covering it', () => {
+  it('has the window, a little wider there, beside it without covering it', () => {
     for (const [w, h] of [[744, 1133], [820, 1180], [1024, 1366]]) {
-      const card = CARD * 1.2;
+      const card = CARD * tabletScale(w, h);
       const bad: string[] = [];
       for (const a of anchors) {
         const box = screenBox(a, houseView(a, P, w, h), P, w, h)!;

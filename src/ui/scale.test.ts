@@ -13,10 +13,10 @@ describe('uiScale', () => {
 });
 
 describe('screenKind', () => {
-  it('knows a tablet held upright, from 744x1133 to 1024x1366, and makes its boxes a fifth larger', () => {
+  it('knows a tablet held upright, from 744x1133 to 1024x1366, and makes its window and buttons a little larger', () => {
     for (const [w, h] of [[744, 1133], [768, 1024], [820, 1180], [834, 1194], [1024, 1366]]) {
       expect(screenKind(w, h), `${w}x${h}`).toBe('tablet');
-      expect(tabletScale(w, h)).toBe(1.2);
+      expect(tabletScale(w, h)).toBe(1.08);
     }
   });
   it('knows a large computer screen, with or without the browser bars', () => {
