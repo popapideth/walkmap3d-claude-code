@@ -77,3 +77,29 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
 @media (max-width: 700px) {
   #left { right: 76px; width: auto; }
 }
+
+.title { order: -1; padding: 8px 14px; border-radius: 12px; background: #fffffff0; box-shadow: 0 2px 8px #0003; line-height: 1.35; }
+.title h1 { margin: 0; color: #1769c2; font-size: 19px; }
+.title p { margin: 0; font-size: 13px; }
+.title p:first-of-type { font-size: 15px; font-weight: 700; }
+.legend {
+  order: 1; min-height: 0; overflow: auto; border-radius: 12px; background: #fffffff0; box-shadow: 0 2px 8px #0003; font-size: 14px;
+}
+.legend summary { padding: 10px 14px; font-weight: 700; cursor: pointer; }
+.legend ul { margin: 0; padding: 0 14px 8px; list-style: none; }
+.legend li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.legend .icon { width: 22px; height: 22px; }
+.roofs {
+  position: fixed; left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px; background: #fffffff0;
+  box-shadow: 0 2px 8px #0003; font-size: 15px;
+}
+.roofs strong { color: #1769c2; font-size: 20px; }
+
+@media (max-width: 700px) {
+  .title { width: 100%; padding: 6px 10px; }
+  .title h1 { font-size: 15px; }
+  .title p, .title p:first-of-type { font-size: 11px; }
+  .roofs .wide { display: none; }
+  .legend summary { padding: 11px 14px; }
+}

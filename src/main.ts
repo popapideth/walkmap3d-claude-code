@@ -8,6 +8,7 @@ import { buildScene } from './scene.ts';
 import { arrange } from './map/arrange.ts';
 import { flyTo, houseAnchors, pickHouse } from './ui/anchors.ts';
 import { search } from './ui/search.ts';
+import { mountChrome } from './ui/chrome.ts';
 import { covered, createSearchBox, focusFor } from './ui/search-box.ts';
 import { createLayer } from './ui/labels.ts';
 import { mockSource } from './data/mock.ts';
@@ -65,6 +66,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     dirty = true;
   };
 
+  mountChrome(document.querySelector<HTMLElement>('#left')!, map);
   const searchBox = createSearchBox(document.querySelector<HTMLElement>('#left')!, (q) => search(q, drawn, source), {
     found(ids) {
       layer.setFound(ids);
