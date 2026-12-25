@@ -18,7 +18,7 @@ describe('houseAnchors', () => {
   it('has one per house, with the label above the mark on the roof', () => {
     expect(anchors.map((a) => a.id)).toEqual(data.houses.map((h) => h.id));
     for (const a of anchors) {
-      const want = a.marks.includes('village_head') ? 7.5 : a.marks.includes('volunteer') ? 4.8 : 3;
+      const want = a.marks.includes('village_head') ? 6.8 : a.marks.includes('volunteer') ? 4.8 : 3;
       expect(a.labelY).toBe(want);
     }
   });

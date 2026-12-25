@@ -5,7 +5,7 @@ import { displayPoint } from './map/layout.ts';
 import { bankZ, nearBank, RIVER_WIDTH, TREE_STRIP } from './map/river.ts';
 import { soiName } from './map/soi.ts';
 import { castShadows, villageDetail } from './models/detail.ts';
-import { CROWN_DARK, CROWN_GOLD, CROWN_POINTS, CROWN_TIPS } from './models/crown.ts';
+import { CROWN_DARK, CROWN_GOLD, CROWN_POINTS, CROWN_SCALE, CROWN_TIPS } from './models/crown.ts';
 import { sign } from './models/kit.ts';
 import { mergeByColour } from './models/merge.ts';
 import { ribbon } from './models/ribbon.ts';
@@ -244,6 +244,7 @@ function markers(list: House[]) {
   };
   const outline = new THREE.Shape(starPoints(0.95, 0.43).map(([x, y]) => new THREE.Vector2(x, y)));
   const crownParts = crownGeometry();
+  for (const [geometry] of crownParts) geometry.scale(CROWN_SCALE, CROWN_SCALE, CROWN_SCALE);
   const star = new THREE.ExtrudeGeometry(outline, { depth: 0.35, bevelEnabled: false }).translate(0, 0, -0.17);
   for (const h of list) {
     if (h.marks.includes('volunteer')) add(h, star, STAR_COLOUR, 3.8);

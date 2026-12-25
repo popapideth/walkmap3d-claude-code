@@ -1,5 +1,13 @@
 import { expect, it } from 'vitest';
-import { CROWN_POINTS, CROWN_TIPS } from './crown.ts';
+import { CROWN_POINTS, CROWN_SCALE, CROWN_TIPS } from './crown.ts';
+import { starPoints } from './star.ts';
+
+it('is drawn about as wide as the volunteers\' star', () => {
+  const xs = starPoints(0.95, 0.43).map(([x]) => x);
+  const ball = 0.24;
+  const wide = 2 * (CROWN_TIPS[2][0] + ball) * CROWN_SCALE;
+  expect(Math.abs(wide - (Math.max(...xs) - Math.min(...xs)))).toBeLessThan(0.15);
+});
 
 it('has three peaks with balls on them, the middle one tallest, and a flat foot', () => {
   expect(CROWN_TIPS).toHaveLength(3);
