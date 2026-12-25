@@ -28,6 +28,19 @@ export function gable(w: number, h: number, d: number, colour: string, y: number
   return paint(g.translate(x, y, z), colour);
 }
 
+/**
+ * The two slopes of a front-facing gable in one piece, so they cannot part at the ridge.
+ * `top` is the ridge, `eave` the height at half-width `half`, `thick` how deep the slab is, up and down.
+ */
+export function slopes(half: number, eave: number, top: number, thick: number, depth: number, colour: string, x = 0) {
+  const at = (px: number, py: number) => new THREE.Vector2(px, py);
+  const shape = new THREE.Shape([
+    at(-half, eave), at(0, top), at(half, eave), at(half, eave - thick), at(0, top - thick), at(-half, eave - thick),
+  ]);
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(x, 0, -depth / 2);
+  return paint(g, colour);
+}
+
 /** Roof that slopes on all four sides. */
 export function hip(w: number, h: number, d: number, colour: string, y: number) {
   const [x, z, r] = [w / 2, d / 2, Math.max(0.05, (w - d) / 2)];

@@ -10,7 +10,7 @@ import { zoneOf } from '../editor/zones.ts';
 import { fromSegment } from '../map/arrange.ts';
 import { displayPoint } from '../map/layout.ts';
 import { bananaGrove, groveRect } from './banana.ts';
-import { box, FRAME, gable, hip, paint, pane, sidePane, sign, solid, WOOD, world } from './kit.ts';
+import { box, FRAME, gable, hip, paint, pane, sidePane, sign, slopes, solid, WOOD, world } from './kit.ts';
 import { SCHOOL_PARTS, schoolModel } from './school.ts';
 import { sugarcaneField } from './sugarcane.ts';
 import { TEMPLE_GROUND, templeModel } from './temple.ts';
@@ -187,8 +187,7 @@ const wing: Design = {
   walls: [box(1.4, 1.5, 1.8, W, -0.4, 0.1), box(0.8, 1.05, 1.4, W, 0.7, 0.1), gable(1.4, 0.8, 1.8, W, 1.6, true, -0.4)],
   roof: [
     // two slopes over the front gable, so the wall triangle stays visible
-    box(0.99, 0.12, 2.1, W).rotateZ(0.852).translate(-0.76, 1.93, 0),
-    box(0.99, 0.12, 2.1, W).rotateZ(-0.852).translate(-0.04, 1.93, 0),
+    slopes(0.73, 1.61, 2.44, 0.18, 2.1, W, -0.4),
     gable(1.0, 0.55, 1.7, W, 1.15, false, 0.75),
   ],
   trim: [
@@ -248,7 +247,7 @@ const garage: Design = {
 
 const rowUnit: Design = {
   walls: [box(1.4, 2.4, 1.7, W, 0, 0.05)], // as wide as UNIT_WIDTH, so units join
-  roof: [gable(1.36, 0.55, 1.9, W, 2.45)],
+  roof: [gable(1.4, 0.55, 1.9, W, 2.45)],
   trim: [
     box(0.95, 1.0, 0.04, '#6d7f8c', 0, 0.05, 0.86), box(1.4, 0.09, 0.4, FRAME, 0, 1.2, 0.98),
     ...pane(0, 1.65, 0.86, 0.6, 0.45), box(0.06, 2.4, 0.06, '#d9d4c7', -0.69, 0.05, 0.86),
@@ -288,6 +287,11 @@ const clinic: Design = {
     box(0.72, 0.72, 0.06, FRAME, 0, 1.45, 0.86), box(0.5, 0.17, 0.08, '#d9342b', 0, 1.72, 0.88),
     box(0.17, 0.5, 0.08, '#d9342b', 0, 1.56, 0.88),
   ],
+};
+
+/** Every design a house can be drawn with. */
+export const DESIGNS: Record<string, Design> = {
+  cottage, bungalow, wing, tall, store: store('#e8622c'), garage, rowUnit, clinic,
 };
 
 function homes(houses: House[]) {
