@@ -10,7 +10,7 @@ import { flyTo, houseAnchors, pickHouse, type Anchor } from './ui/anchors.ts';
 import { search } from './ui/search.ts';
 import { mountChrome } from './ui/chrome.ts';
 import { mountSummary } from './ui/summary.ts';
-import { covered, createSearchBox, focusFor } from './ui/search-box.ts';
+import { covered, createSearchBox, focusFor, reveal } from './ui/search-box.ts';
 import { createLayer } from './ui/labels.ts';
 import { mockSource } from './data/mock.ts';
 import { createHouseWindow } from './ui/house-window.ts';
@@ -47,8 +47,11 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   /** What the view is easing towards: a zoom level about a screen point, or a whole view (home). */
   let goal: { kind: 'zoom'; t: number; at: Ndc } | { kind: 'view'; to: State } | null = null;
   let atHome = true;
-  /** The house flown to, until the user moves the map: it is flown to again if the screen changes shape. */
-  let flown: Anchor | null = null;
+  /**
+   * The chosen house, until the user moves the map: it is kept clear of its window if the screen
+   * changes shape. `flown`: a search brought the view to it, close up.
+   */
+  let kept: { a: Anchor; flown: boolean } | null = null;
   const viewOf = (a: Anchor) => flyTo(a, params, aspect(), focusFor(innerWidth, innerHeight), covered(innerWidth, innerHeight));
   let dirty = true;
   let showZoom = (_t: number) => {};
@@ -59,7 +62,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   const source = mockSource(map);
   let windowOpen = false;
   const select = (id: string | null) => {
-    if (id !== flown?.id) flown = null;
+    if (id !== kept?.a.id) kept = null;
     windowOpen = id !== null;
     layer.setSelected(id);
     if (id) houseWindow.open(id);
@@ -85,6 +88,9 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   left.addEventListener('focusin', () => summary.fold());
   mountChrome(left, map);
   const searchBox = createSearchBox(left, (q) => search(q, drawn, source), {
+    dismiss() {
+      select(null);
+    },
     found(ids) {
       layer.setFound(ids);
       dirty = true;
@@ -93,7 +99,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
       const a = anchors.find((x) => x.id === id);
       if (!a) return;
       select(id);
-      flown = a;
+      kept = { a, flown: true };
       goal = { kind: 'view', to: viewOf(a) };
       atHome = false;
     },
@@ -105,22 +111,34 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
 
   attachControls(canvas, {
     tap(px, py) {
-      select(layer.labelAt(px, py) ?? pickHouse(anchors, state, params, innerWidth, innerHeight, px, py));
+      // A tap is newer than anything still flying or being searched for.
+      searchBox.cancel();
+      goal = null;
+      const id = layer.labelAt(px, py) ?? pickHouse(anchors, state, params, innerWidth, innerHeight, px, py);
+      select(id);
+      const a = anchors.find((x) => x.id === id);
+      if (!a) return;
+      kept = { a, flown: false };
+      const to = reveal(a, state, params, innerWidth, innerHeight);
+      if (to) {
+        goal = { kind: 'view', to };
+        atHome = false;
+      }
     },
     pan(from, to) {
-      flown = null;
+      kept = null;
       goal = null;
       atHome = false;
       set(panBy(state, params, from, to, aspect()));
     },
     zoomBy(dt, at) {
-      flown = null;
+      kept = null;
       const base = goal?.kind === 'zoom' ? goal.t : state.t;
       goal = { kind: 'zoom', t: Math.min(1, Math.max(0, base + dt)), at };
       atHome = false;
     },
     pinch(factor, at) {
-      flown = null;
+      kept = null;
       goal = null;
       atHome = false;
       const dt = Math.log(factor) / Math.log(params.viewH0 / params.viewH1);
@@ -142,9 +160,13 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     if (atHome) {
       goal = null;
       state = homeState(aspect());
-    } else if (flown) {
-      goal = null;
-      state = viewOf(flown);
+    }
+    if (kept) {
+      const to = kept.flown ? viewOf(kept.a) : reveal(kept.a, state, params, innerWidth, innerHeight);
+      if (to) {
+        goal = null;
+        state = to;
+      }
     }
     dirty = true;
   };

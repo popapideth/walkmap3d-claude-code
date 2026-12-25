@@ -1,5 +1,6 @@
 /** The one search box, and the list under it when several houses match. */
-import type { Ndc } from '../camera/math.ts';
+import { project, type Ndc, type Params, type State } from '../camera/math.ts';
+import { flyTo, type Anchor } from './anchors.ts';
 import { el, latest } from './dom.ts';
 import type { Hit } from './search.ts';
 
@@ -25,7 +26,30 @@ export const covered = (width: number, height: number) => ({ nx, ny }: Ndc) => {
   return width > NARROW ? px > width - WINDOW : py > height * ABOVE_SHEET || py < TOP - 20;
 };
 
+/** Whether the house window lies over a house drawn here. */
+export const underWindow = (width: number, height: number, { nx, ny }: Ndc) =>
+  width > NARROW ? ((nx + 1) / 2) * width > width - WINDOW : ((1 - ny) / 2) * height > height * ABOVE_SHEET;
+
+/** Where to slide the map so the window does not hide this house, at the same zoom. null = it is not hidden. */
+export function reveal(a: Anchor, s: State, p: Params, width: number, height: number): State | null {
+  const at = project(s, p, width / height, { x: a.x, y: 1, z: a.z });
+  if (!at || !underWindow(width, height, at)) return null;
+  return flyTo(a, p, width / height, focusFor(width, height), covered(width, height), s.t);
+}
+
+/**
+ * What to do with what was found. A single match is only gone to when asked for with Enter: "1" is
+ * on the way to "12/1", and opening a house is a look at someone's health data.
+ */
+export function nextStep(q: string, hits: Hit[], entered: boolean) {
+  if (!hits.length) return { kind: 'message', text: q.length < 2 ? 'พิมพ์อย่างน้อย 2 ตัวอักษร' : 'ไม่พบ' } as const;
+  if (hits.length === 1 && entered) return { kind: 'choose', id: hits[0].houseId } as const;
+  return { kind: 'list' } as const;
+}
+
 type Handlers = {
+  /** A new search is showing its results: the house window belongs to an older one. */
+  dismiss(): void;
   /** Houses to light up. */
   found(ids: string[]): void;
   /** Fly to this house and open its window. */
@@ -61,14 +85,13 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     on.choose(id);
   };
 
-  const show = ({ q, hits }: { q: string; hits: Hit[] }) => {
+  type Asked = { q: string; entered: boolean };
+  const show = ({ q, entered, hits }: Asked & { hits: Hit[] }) => {
     if (q !== input.value.trim()) return; // typed on since
-    if (!hits.length) return message(q.length < 2 ? 'พิมพ์อย่างน้อย 2 ตัวอักษร' : 'ไม่พบ');
+    const step = nextStep(q, hits, entered);
+    if (step.kind !== 'choose') on.dismiss();
+    if (step.kind === 'message') return message(step.text);
     on.found(hits.map((h) => h.houseId));
-    if (hits.length === 1) {
-      results.hidden = true;
-      return on.choose(hits[0].houseId);
-    }
     const list = el('ul');
     list.append(...hits.map((h) => {
       const b = el('button', '', h.title);
@@ -84,12 +107,23 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     if (hits.some((h) => h.note.startsWith('ตรง '))) head.append(el('span', 'badge', 'ข้อมูลสมมติ'));
     results.replaceChildren(head, list);
     results.hidden = false;
+    // chosen at once, but the list is filled so that coming back to the box shows this search
+    if (step.kind === 'choose') choose(step.id);
   };
 
-  const look = latest(async (q: string) => ({ q, hits: await run(q) }), show, () => message('ค้นไม่ได้ ลองอีกครั้ง'));
+  const look = latest(async (asked: Asked) => ({ ...asked, hits: await run(asked.q) }), show, () => {
+    on.dismiss();
+    message('ค้นไม่ได้ ลองอีกครั้ง');
+  });
+
+  /** Drop a search that is waiting or on its way. */
+  const cancel = () => {
+    clearTimeout(timer);
+    look.cancel();
+  };
 
   const clear = () => {
-    clearTimeout(timer);
+    cancel();
     input.value = '';
     results.hidden = true;
     on.clear();
@@ -99,7 +133,7 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     clearTimeout(timer);
     const q = input.value.trim();
     if (!q) return clear();
-    timer = window.setTimeout(() => look(q), 300);
+    timer = window.setTimeout(() => look({ q, entered: false }), 300);
   });
   input.addEventListener('focus', () => {
     if (input.value.trim() && results.childElementCount) results.hidden = false;
@@ -115,7 +149,7 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     clearTimeout(timer);
     const q = input.value.trim();
     input.blur();
-    if (q) look(q);
+    if (q) look({ q, entered: true });
   });
 
   /** Puts the list away, keeping what was typed and the lights on the map. */
@@ -123,5 +157,5 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     results.hidden = true;
   };
 
-  return { clear, hide };
+  return { clear, hide, cancel };
 }

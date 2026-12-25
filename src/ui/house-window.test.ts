@@ -36,6 +36,19 @@ describe('latest', () => {
   });
 });
 
+describe('latest, cancelled', () => {
+  it('drops the answer to a call that was cancelled', async () => {
+    let answer = (_v: string) => {};
+    const shown: string[] = [];
+    const call = latest(() => new Promise<string>((r) => (answer = r)), (v) => shown.push(v), () => {});
+    call(undefined);
+    call.cancel();
+    answer('late');
+    await new Promise((r) => setTimeout(r));
+    expect(shown).toEqual([]);
+  });
+});
+
 describe('windowText', () => {
   it('names the house by its number', () => {
     expect(windowText(house, data([member]), 1).title).toBe('บ้านเลขที่ 12/1');
