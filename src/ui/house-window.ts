@@ -3,6 +3,7 @@ import type { DataSource, Household, Member } from '../data/types.ts';
 import type { MapData } from '../map/types.ts';
 import { houseAnchors, type Anchor } from './anchors.ts';
 import { LEGEND } from './chrome.ts';
+import { cardLeft } from './search-box.ts';
 import { el, latest } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 
@@ -137,5 +138,9 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
       load(id);
     },
     close,
+    /** On a computer: stand next to the house, whose right side will be at `houseRight`. */
+    beside(houseRight: number) {
+      panel.style.setProperty('--beside', `${cardLeft(houseRight, innerWidth)}px`);
+    },
   };
 }

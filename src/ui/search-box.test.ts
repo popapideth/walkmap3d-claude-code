@@ -3,8 +3,9 @@ import data from '../../public/data/map.json';
 import { DEFAULTS as P, project } from '../camera/math.ts';
 import { arrange } from '../map/arrange.ts';
 import type { MapData } from '../map/types.ts';
-import { flyTo, houseAnchors } from './anchors.ts';
-import { focusFor, nextStep, selectZoom } from './search-box.ts';
+import { houseView } from './fit.ts';
+import { flyTo, houseAnchors, screenBox } from './anchors.ts';
+import { CARD, cardLeft, focusFor, nextStep, selectZoom } from './search-box.ts';
 
 const anchors = houseAnchors(arrange(data as unknown as MapData));
 
@@ -29,12 +30,25 @@ describe('a chosen house', () => {
     expect(bad).toEqual([]);
   });
 
-  it('has that middle clear of the house window', () => {
-    for (const [w, h] of [[1440, 900], [1280, 720], [1024, 768], [844, 390], [390, 844]]) {
-      const { nx, ny } = focusFor(w, h);
-      const [px, py] = [((nx + 1) / 2) * w, ((1 - ny) / 2) * h];
-      // the window: from 412 px off the right edge on wide screens, the lower 60% on narrow ones
-      expect(w > 700 ? px < w - 412 : py < h * 0.4).toBe(true);
+  it('has that middle clear of the window on a phone', () => {
+    // held sideways: the window is docked on the right; upright: it takes the lower 60%
+    expect(((focusFor(844, 390).nx + 1) / 2) * 844).toBeLessThan(844 - 412);
+    expect(((1 - focusFor(390, 844).ny) / 2) * 844).toBeLessThan(844 * 0.4);
+  });
+
+  it('opens the window right beside the house on a computer, the two of them in the middle', () => {
+    for (const [w, h] of [[1914, 915], [1440, 900], [1280, 720], [1024, 768], [720, 600]]) {
+      const bad: string[] = [];
+      for (const a of anchors) {
+        const s = houseView(a, P, w, h);
+        const box = screenBox(a, s, P, w, h)!;
+        const left = cardLeft(box.right, w);
+        const gap = left - box.right;
+        if (!(box.left > 0 && gap >= 8 && gap <= 40 && left + CARD <= w - 8)) bad.push(`${a.id} ${box.left.toFixed()} ${gap.toFixed()}`);
+        // house and window together are centred, where the screen is wide enough for that
+        if (w >= 1280 && Math.abs((box.left + left + CARD) / 2 - w / 2) > 40) bad.push(`${a.id} off centre`);
+      }
+      expect(bad.slice(0, 5), `${w}x${h}`).toEqual([]);
     }
   });
 });

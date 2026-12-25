@@ -6,7 +6,7 @@ import type { MapData } from './map/types.ts';
 import { validateMap } from './map/validate.ts';
 import { buildScene } from './scene.ts';
 import { arrange } from './map/arrange.ts';
-import { flyTo, houseAnchors, pickHouse, type Anchor } from './ui/anchors.ts';
+import { flyTo, houseAnchors, pickHouse, type Anchor, screenBox } from './ui/anchors.ts';
 import { search } from './ui/search.ts';
 import { mountChrome } from './ui/chrome.ts';
 import { mountSummary } from './ui/summary.ts';
@@ -52,6 +52,11 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   /** The chosen house, until the user moves the map: it stays in the middle if the screen changes shape. */
   let kept: Anchor | null = null;
   const viewOf = (a: Anchor) => houseView(a, params, innerWidth, innerHeight);
+  /** The window goes beside where the house will be once the view has got there. */
+  const stand = (a: Anchor, view: State) => {
+    const box = screenBox(a, view, params, innerWidth, innerHeight);
+    if (box) houseWindow.beside(box.right);
+  };
   let dirty = true;
   let showZoom = (_t: number) => {};
 
@@ -87,7 +92,9 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     if (!a) return;
     select(id);
     kept = a;
-    goal = { kind: 'view', to: viewOf(a) };
+    const to = viewOf(a);
+    stand(a, to);
+    goal = { kind: 'view', to };
     atHome = false;
   };
 
@@ -193,6 +200,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     if (kept) {
       goal = null;
       state = viewOf(kept);
+      stand(kept, state);
     }
     dirty = true;
   };

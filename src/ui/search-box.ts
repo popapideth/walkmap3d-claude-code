@@ -12,12 +12,24 @@ const WINDOW = 412;
 /** Height of the name and search box on a narrow screen, and the share the window leaves free. */
 const TOP = 150;
 export const ABOVE_SHEET = 0.4;
+/** On a computer the window opens beside the chosen house: its width, and the space between them. */
+export const CARD = 320;
+const GAP = 24;
+/** The nearest to the left edge that a chosen house is put: clear of the symbol key. */
+const HOUSE_MIN = 270;
 
 /** The middle of the part of the screen the house window leaves free: where to fly a house to. */
 export function focusFor(width: number, height: number): Ndc {
   if (width <= NARROW) return { nx: 0, ny: 1 - (TOP + ABOVE_SHEET * height) / height };
-  return { nx: (LEFT + width - WINDOW) / width - 1, ny: 0 };
+  // A phone on its side keeps the window docked on the right.
+  if (height < 500) return { nx: (LEFT + width - WINDOW) / width - 1, ny: 0 };
+  // A computer: the house and the window beside it, together in the middle.
+  const x = Math.max(HOUSE_MIN, width / 2 - (CARD + GAP) / 2);
+  return { nx: (2 * x) / width - 1, ny: 0 };
 }
+
+/** Where the window starts, next to a house whose right side is at `houseRight`, without leaving the screen. */
+export const cardLeft = (houseRight: number, width: number) => Math.min(houseRight + GAP, width - CARD - 8);
 
 /** A phone, upright or on its side. */
 export const isPhone = (width: number, height: number) => width <= NARROW || height < 500;
