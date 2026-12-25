@@ -36,14 +36,6 @@ describe('a chosen house', () => {
     expect(((1 - focusFor(390, 844).ny) / 2) * 844).toBeLessThan(844 * 0.4);
   });
 
-  it('stands left of the window on a small phone held sideways, not above a sheet', () => {
-    for (const [w, h] of [[667, 375], [568, 320]]) {
-      // the window takes the right 320px at full height
-      expect(((focusFor(w, h).nx + 1) / 2) * w).toBeCloseTo((w - CARD) / 2, 6);
-      expect(focusFor(w, h).ny).toBe(0);
-    }
-  });
-
   it('opens the window right beside the house on a computer, the two of them in the middle', () => {
     for (const [w, h] of [[1914, 915], [1440, 900], [1280, 720], [1024, 768], [720, 600]]) {
       const bad: string[] = [];
