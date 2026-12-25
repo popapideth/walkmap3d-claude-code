@@ -42,6 +42,12 @@ describe('search', () => {
     expect(await ids('ร้านค้า')).toEqual(map.houses.filter((h) => h.type === 'shop').map((h) => h.id));
   });
 
+  it('finds the beauty salons, which have no name on the map', async () => {
+    const salons = map.houses.filter((h) => h.type === 'salon').map((h) => h.id);
+    expect(salons.length).toBe(3);
+    for (const q of ['ร้านเสริมสวย', 'เสริมสวย']) expect(await ids(q)).toEqual(salons);
+    expect((await find('เสริมสวย'))[0].note).toBe('ร้านเสริมสวย');
+  });
   it('finds a shop by part of its name', async () => {
     const shop = map.houses.find((h) => h.name === 'ร้านซ่อมรถ')!;
     expect((await find('ซ่อมรถ'))[0]).toMatchObject({ houseId: shop.id, note: 'ร้านซ่อมรถ' });

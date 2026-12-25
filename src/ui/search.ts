@@ -24,6 +24,7 @@ export async function search(query: string, map: MapData, source: DataSource): P
   if (q === 'ผู้ใหญ่บ้าน') return found((h) => h.marks.includes('village_head'));
   if (q === 'อสม' || q === 'อสม.') return found((h) => h.marks.includes('volunteer'));
   if (q === 'ร้านค้า') return found((h) => h.type === 'shop');
+  if (/^(ร้าน)?เสริมสวย$/.test(q)) return found((h) => h.type === 'salon').map((h) => ({ ...h, note: 'ร้านเสริมสวย' }));
   if (q.length < 2) return [];
 
   const shops = found((h) => !!h.name?.includes(q));

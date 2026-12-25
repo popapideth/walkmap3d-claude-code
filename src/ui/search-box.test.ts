@@ -10,9 +10,9 @@ import { CARD, cardLeft, dropsSearch, focusFor, nextStep, selectZoom } from './s
 const anchors = houseAnchors(arrange(data as unknown as MapData));
 
 describe('a chosen house', () => {
-  it('is shown as close as the map goes, 1.0, on every screen', () => {
-    expect(selectZoom(390, 844)).toBe(1);
-    expect(selectZoom(844, 390)).toBe(1); // a phone held sideways
+  it('is shown at 1.0 on a computer and 0.8 on a phone', () => {
+    expect(selectZoom(390, 844)).toBe(0.8);
+    expect(selectZoom(844, 390)).toBe(0.8); // a phone held sideways
     expect(selectZoom(1280, 720)).toBe(1);
     expect(selectZoom(1440, 900)).toBe(1);
   });
