@@ -7,15 +7,22 @@
     "dev": "vite --host",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:seed": "node tools/db-seed-houses.ts",
+    "db:import": "node tools/db-import.ts",
+    "db:user": "node tools/db-create-user.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/three": "^0.188.0",
+    "read-excel-file": "^9.3.32",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "write-excel-file": "^4.1.23"
   }
 }
