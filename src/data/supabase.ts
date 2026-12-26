@@ -27,12 +27,22 @@ export function supabaseBackend(client: Client): Backend {
   };
   const closed = (e: unknown) => e instanceof DataError && e.message === 'account_inactive';
   let open = true;
+  /** A call for household data: a closed account, or a session that has run out, ends the login. */
+  async function held<T>(name: string, args: Record<string, unknown>): Promise<T> {
+    try {
+      return await call<T>(name, args);
+    } catch (e) {
+      // 42501 is "not logged in": there is no login to end
+      if (closed(e) || (e instanceof DataError && e.status === 401 && e.code !== '42501')) await signOut();
+      throw e;
+    }
+  }
 
   return {
     fake: false,
     summary: () => call('community_summary'),
-    household: (houseId) => call('open_household', { p_house_id: houseId }),
-    searchPeople: (q, kind) => call('search_people', { p_q: q, p_kind: kind }),
+    household: (houseId) => held('open_household', { p_house_id: houseId }),
+    searchPeople: (q, kind) => held('search_people', { p_q: q, p_kind: kind }),
     houseNumbers: () => call('house_numbers'),
     async profile() {
       const { data } = await client.auth.getSession();

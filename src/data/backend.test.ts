@@ -131,6 +131,30 @@ describe('supabaseBackend', () => {
     expect(await f.backend.profile()).toEqual({ display_name: '', role: 'staff' });
   });
 
+  it('ends the login when the account is closed or the session has run out', async () => {
+    for (const reply of [
+      { error: { code: 'P0001', message: 'account_inactive' }, status: 400 },
+      { error: { code: 'PGRST301', message: 'JWT expired' }, status: 401 },
+    ]) {
+      const f = fake({ open_household: reply, search_people: reply });
+      await expect(f.backend.household('h001')).rejects.toMatchObject({ message: reply.error.message });
+      expect(f.calls.at(-1)).toEqual(['signOut', { scope: 'local' }]);
+      await expect(f.backend.searchPeople('สม', 'name')).rejects.toMatchObject({ message: reply.error.message });
+      expect(f.calls.at(-1)).toEqual(['signOut', { scope: 'local' }]);
+    }
+  });
+
+  it('keeps the login through other faults', async () => {
+    for (const reply of [
+      { error: { code: '42501', message: 'not_logged_in' }, status: 401 },
+      { error: { code: '', message: 'Failed to fetch' }, status: 0 },
+    ]) {
+      const f = fake({ open_household: reply });
+      await expect(f.backend.household('h001')).rejects.toThrow();
+      expect(f.calls.map(([name]) => name)).not.toContain('signOut');
+    }
+  });
+
   it('tells the page when the session ends', () => {
     const f = fake({});
     let ended = 0;

@@ -3,7 +3,7 @@ import type { HouseType } from '../map/types.ts';
 import { CROWN_DARK, CROWN_GOLD, CROWN_POINTS, CROWN_TIPS } from '../models/crown.ts';
 import { STAR_COLOUR, starPoints } from '../models/star.ts';
 
-export type IconName = HouseType | 'temple' | 'bank' | 'school' | 'volunteer' | 'village_head' | 'person' | 'people' | 'man' | 'woman' | 'unknown' | 'chart' | 'search';
+export type IconName = HouseType | 'temple' | 'bank' | 'school' | 'volunteer' | 'village_head' | 'person' | 'people' | 'man' | 'woman' | 'unknown' | 'chart' | 'search' | 'eye' | 'eye_off' | 'done' | 'alert';
 
 const path = (d: string, fill: string) => `<path d="${d}" fill="${fill}"/>`;
 const rect = (x: number, y: number, w: number, h: number, fill: string) =>
@@ -31,7 +31,14 @@ const face = (back: string, shirt: string, behind: string, hair: string) =>
 /** A point of the crown's outline on the icon's grid of 24, y down. */
 const at = (x: number, y: number): [number, number] => [12 + x * 8, 19.5 - y * 8];
 
+/** An eye, for showing a password; struck through for hiding it again. */
+const eye = '<path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-7-10-7z" fill="none" stroke="#1769c2" stroke-width="2"/>' + circle(12, 12, 3, '#1769c2');
+
 const ICONS: Record<IconName, string> = {
+  eye,
+  done: circle(12, 12, 11, '#2fa84f') + '<path d="M7 12.500l3.500 3.500 6.500-7" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
+  alert: circle(12, 12, 11, '#e8492b') + rect(10.8, 6, 2.4, 8, '#fff') + circle(12, 17, 1.5, '#fff'),
+  eye_off: eye + '<path d="M4 20 20 4" stroke="#1769c2" stroke-width="2.200" stroke-linecap="round"/>',
   house: house('#fdf0d5', '#d9432f'),
   shop: store('#e8622c'),
   salon: store('#d6489a'),

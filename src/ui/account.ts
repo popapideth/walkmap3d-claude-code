@@ -2,6 +2,8 @@
 import { errorText } from '../data/errors.ts';
 import type { Backend, MyProfile } from '../data/types.ts';
 import { el } from './dom.ts';
+import { icon } from './icons.ts';
+import { createToast } from './toast.ts';
 
 export function mountAccount(root: HTMLElement, source: Backend, on: { loggedIn(): void; loggedOut(): void }) {
   const button = el('button', 'account', 'เข้าสู่ระบบ');
@@ -22,6 +24,23 @@ export function mountAccount(root: HTMLElement, source: Backend, on: { loggedIn(
   };
   const name = field('ชื่อผู้ใช้', 'text', 'username');
   const password = field('รหัสผ่าน', 'password', 'current-password');
+  // phones have no eye of their own for a password, so the page draws one for every screen
+  const eye = el('button', 'eye');
+  eye.type = 'button';
+  const reveal = (yes: boolean) => {
+    password.input.type = yes ? 'text' : 'password';
+    eye.replaceChildren(icon(yes ? 'eye_off' : 'eye'));
+    eye.setAttribute('aria-label', yes ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน');
+  };
+  reveal(false);
+  // the keyboard of a phone stays up while the eye is pressed
+  eye.addEventListener('pointerdown', (e) => e.preventDefault());
+  eye.addEventListener('click', () => reveal(password.input.type === 'password'));
+  password.input.setAttribute('aria-label', 'รหัสผ่าน');
+  const secret = el('span', 'secret');
+  secret.append(password.input, eye);
+  password.wrap.append(secret);
+
   const say = el('p', 'say');
   say.setAttribute('role', 'alert');
   const send = el('button', 'send', 'เข้าสู่ระบบ');
@@ -35,6 +54,7 @@ export function mountAccount(root: HTMLElement, source: Backend, on: { loggedIn(
   );
   dialog.append(form);
   root.append(button, dialog);
+  const toast = createToast(root);
 
   // where the summary or its button ends, for the screens that stand this button under it (ui.css)
   const summary = [...root.querySelectorAll('.summary, .summary-button')];
@@ -55,40 +75,59 @@ export function mountAccount(root: HTMLElement, source: Backend, on: { loggedIn(
   const ask = () => {
     say.textContent = '';
     password.input.value = '';
+    reveal(false);
     if (!dialog.open) dialog.showModal();
   };
+  /** The button was pressed: the end of the login is the user's own doing. */
+  let leaving = false;
   const signedOut = () => {
     if (!profile) return;
     profile = null;
     draw();
     on.loggedOut();
+    if (leaving) toast('ออกจากระบบแล้ว', 'good');
+    else toast('ระบบออกให้แล้ว กรุณาเข้าสู่ระบบใหม่', 'bad', 7000);
+  };
+  const waiting = (yes: boolean) => {
+    send.disabled = yes;
+    send.textContent = yes ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ';
   };
 
   cancel.addEventListener('click', () => dialog.close());
   // Escape closes the form only, not the house window behind it
   dialog.addEventListener('keydown', (e) => e.stopPropagation());
-  dialog.addEventListener('close', () => (password.input.value = ''));
+  dialog.addEventListener('close', () => {
+    password.input.value = '';
+    reveal(false);
+  });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    send.disabled = true;
+    waiting(true);
     say.textContent = '';
+    reveal(false); // not left readable while waiting, and the browser still knows it is a password
     source.signIn(name.input.value, password.input.value).then(
       (p) => {
-        send.disabled = false;
+        waiting(false);
         profile = p;
         draw();
         dialog.close();
         on.loggedIn();
+        toast('เข้าสู่ระบบแล้ว', 'good');
       },
       (error) => {
-        send.disabled = false;
+        waiting(false);
         say.textContent = errorText(error);
       },
     );
   });
   button.addEventListener('click', () => {
     if (!profile) return ask();
-    source.signOut().then(signedOut, signedOut);
+    leaving = true;
+    const done = () => {
+      signedOut();
+      leaving = false;
+    };
+    source.signOut().then(done, done);
   });
   source.onSignedOut(signedOut);
   source.profile().then((p) => {
