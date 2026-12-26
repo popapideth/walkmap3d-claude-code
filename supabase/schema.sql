@@ -24,6 +24,7 @@ create table public.households (
 create table public.houses (
   id text primary key check (id ~ '^h[0-9]{3,}$'), -- id เดียวกับใน map.json
   household_id uuid references public.households (id) on delete set null,
+  map_no text, -- เลขจาก map.json
   -- เลขที่ทุกคนเห็น จึงรับแค่รูปเลขบ้าน (ไม่เกิน 4 หลัก กันเลขบัตรประชาชนและเบอร์โทร)
   added_no text check (added_no ~ '^[0-9]{1,4}(/[0-9]{1,4})?$')
 );
@@ -40,7 +41,8 @@ create table public.members (
   chronic_disease text,
   disability text,
   removed_at timestamptz,
-  removed_reason text
+  removed_reason text,
+  check (age is null or age_as_of is not null) -- ไม่มีวันบันทึก อายุจะค้างตลอด
 );
 create index members_household on public.members (household_id);
 create index houses_household on public.houses (household_id);
@@ -214,6 +216,9 @@ begin
   if char_length(q) < 2 then
     raise exception 'query_too_short' using errcode = '22023';
   end if;
+  if char_length(q) > 100 then
+    raise exception 'query_too_long' using errcode = '22023';
+  end if;
   -- % _ และ \ เป็นตัวอักษรธรรมดา
   pattern := '%' || replace(replace(replace(q, '\', '\\'), '%', '\%'), '_', '\_') || '%';
 
@@ -250,6 +255,11 @@ begin
   get diagnostics added = row_count;
 
   update public.houses h
+  set map_no = x.house_no
+  from jsonb_to_recordset(p_houses) as x(id text, house_no text)
+  where h.id = x.id;
+
+  update public.houses h
   set household_id = match.household_id
   from jsonb_to_recordset(p_houses) as x(id text, house_no text)
   join (
@@ -260,7 +270,13 @@ begin
     group by hh.house_no
     having count(*) = 1
   ) match on match.house_no = x.house_no
-  where h.id = x.id and h.household_id is null;
+  where h.id = x.id and h.household_id is null
+    -- ครัวเรือนที่อยู่กับบ้านเลขอื่นในแผนที่แล้ว (เช่น บ้านไม่มีเลขที่ อสม. ใส่เลขให้) ไม่ผูกเพิ่ม
+    and not exists (
+      select 1 from public.houses other
+      where other.household_id = match.household_id
+        and other.map_no is distinct from h.map_no
+    );
   get diagnostics linked = row_count;
 
   return jsonb_build_object('added', added, 'linked', linked);
@@ -296,7 +312,7 @@ begin
     update public.houses set household_id = home_id
     where id in (select jsonb_array_elements_text(item -> 'house_ids')) and household_id is null;
     get diagnostics linked = row_count;
-    if linked <> wanted then
+    if linked is distinct from wanted then
       raise exception 'houses_not_seeded';
     end if;
 

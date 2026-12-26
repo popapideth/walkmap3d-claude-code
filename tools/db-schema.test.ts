@@ -30,7 +30,7 @@ const HOUSEHOLDS = [
   },
   { house_no: '999', house_type: 'ห้องแถว', house_ids: [], members: [person(1, 'จำลอง นอกแผนที่', 15)] },
 ];
-const AS_OF = '2026-11-15';
+const AS_OF = '2026-11-18';
 
 async function loaded(grants: Grants) {
   const t = await testbed(grants);
@@ -277,6 +277,20 @@ describe('functions', () => {
     await expect(search(q)).rejects.toMatchObject({ code: '22023', message: 'query_too_short' });
   });
 
+  it('search_people accepts 100 characters and refuses 101 without logging it', async () => {
+    expect(await search('ก'.repeat(100))).toEqual([]);
+    const before = await count('search_log');
+    await expect(search('ก'.repeat(101))).rejects.toMatchObject({ code: '22023', message: 'query_too_long' });
+    expect(await count('search_log')).toBe(before);
+  });
+
+  it('an age cannot be stored without the date it was recorded', async () => {
+    await expect(
+      t.db.query(`insert into public.members (household_id, seq, full_name, age)
+                  select id, 9, 'สมมติ ไม่มีวันที่', 59 from public.households limit 1`),
+    ).rejects.toMatchObject({ code: '23514' });
+  });
+
   it('search_people refuses an unknown kind', async () => {
     await expect(search('สมมติ', 'phone')).rejects.toMatchObject({ code: '22023' });
   });
@@ -352,6 +366,38 @@ describe('seeding and importing', () => {
     expect(after[0]).toEqual({ id: 'h001', house_no: '1' });
     expect(after[5]).toEqual({ id: 'h006', house_no: '2' });
     expect(await seed(t, renumbered)).toEqual({ added: 0, linked: 0 });
+  });
+
+  it('import stops when a household comes without its list of houses', async () => {
+    const t = await testbed();
+    await seed(t, HOUSES);
+    const { house_ids: _, ...noList } = HOUSEHOLDS[0];
+    await expect(load(t, [noList])).rejects.toMatchObject({ message: 'houses_not_seeded' });
+  });
+
+  const mapNumbers = async (t: T) => (await t.db.query('select id, map_no from public.houses order by id')).rows;
+
+  it('seeding records the number printed on the map, and follows a corrected map', async () => {
+    const t = await testbed();
+    await seed(t, HOUSES);
+    expect(await mapNumbers(t)).toEqual(HOUSES.map((h) => ({ id: h.id, map_no: h.house_no })));
+    await seed(t, [{ id: 'h001', house_no: '8' }]);
+    expect((await mapNumbers(t))[0]).toEqual({ id: 'h001', map_no: '8' });
+  });
+
+  it('seeding does not link a map house to a household living in a house with another map number', async () => {
+    const t = await testbed();
+    const list = [
+      { id: 'h001', house_no: '99' },
+      { id: 'h002', house_no: null },
+    ];
+    await seed(t, list);
+    // As phase 5 will: the numberless house gets a household, and the volunteer types 99.
+    await t.db.exec(`
+      with home as (insert into public.households (house_no) values ('99') returning id)
+      update public.houses set household_id = (select id from home), added_no = '99' where id = 'h002'`);
+    expect(await seed(t, list)).toEqual({ added: 0, linked: 0 });
+    expect((await links(t))[0]).toEqual({ id: 'h001', house_no: null });
   });
 
   it('seeding does not choose between two households with the same number', async () => {

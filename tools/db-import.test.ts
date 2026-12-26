@@ -106,7 +106,7 @@ describe('buildImport', () => {
   });
 
   it('stores the date the ages were collected', () => {
-    expect(AGE_AS_OF).toBe('2026-11-15');
+    expect(AGE_AS_OF).toBe('2026-11-18');
   });
 });
 

@@ -9,7 +9,7 @@ import readExcelFile from 'read-excel-file/node';
 import { normalizeNo } from '../src/map/validate.ts';
 import { adminClient, mapHouses, run, UserError } from './db-lib.ts';
 
-export const AGE_AS_OF = '2026-11-15';
+export const AGE_AS_OF = '2026-11-18';
 const EXPECTED = { households: 188, people: 473 };
 const COLUMNS = {
   no: 'บ้านเลขที่',
