@@ -74,7 +74,7 @@ export function mountSummary(root: HTMLElement, source: DataSource, onOpen: () =
     }
     const ages = el('div', 'ages');
     ages.append(pie, list);
-    body.replaceChildren(total, el('h3', '', 'กลุ่มอายุ'), ages, el('p', 'badge', 'ข้อมูลสมมติ'));
+    body.replaceChildren(total, el('h3', '', 'กลุ่มอายุ'), ages, ...(source.fake ? [el('p', 'badge', 'ข้อมูลสมมติ')] : []));
   }, () => body.replaceChildren(el('p', '', 'โหลดข้อมูลสรุปไม่ได้')));
 
   const state = new PanelState();

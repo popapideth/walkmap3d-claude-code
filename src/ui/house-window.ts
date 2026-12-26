@@ -1,4 +1,5 @@
 /** The window for one house (PLAN.md section 6). */
+import { errorText, needsLogin } from '../data/errors.ts';
 import type { DataSource, Household, Member } from '../data/types.ts';
 import type { MapData } from '../map/types.ts';
 import { houseAnchors, type Anchor } from './anchors.ts';
@@ -17,7 +18,7 @@ const memberText = (m: Member) => ({
   heading: `คนที่ ${m.seq} : ${m.full_name}`,
   icon: m.sex ? ICON[m.sex] : ('unknown' as IconName),
   lines: [
-    `อายุ : ${m.age === null ? 'ไม่ระบุ' : `${m.age} ปี`}  |  เพศ : ${m.sex ? SEX[m.sex] : 'ไม่ระบุ'}`,
+    `อายุ : ${m.age === null ? 'ไม่ระบุ' : m.age === 0 ? 'ต่ำกว่า 1 ปี' : `${m.age} ปี`}  |  เพศ : ${m.sex ? SEX[m.sex] : 'ไม่ระบุ'}`,
     `โรคประจำตัว : ${m.chronic_disease ?? 'ไม่มี'}`,
     ...(m.disability ? [`ความพิการ : ${m.disability}`] : []),
   ],
@@ -41,7 +42,7 @@ export function windowText(house: Anchor, data: Household, sharedCount: number) 
   };
 }
 
-export function createHouseWindow(root: HTMLElement, source: DataSource, map: MapData, onClose: () => void) {
+export function createHouseWindow(root: HTMLElement, source: DataSource, map: MapData, onClose: () => void, onLogin: () => void) {
   const anchors = new Map(houseAnchors(map).map((a) => [a.id, a]));
   const panel = el('section', 'house-window');
   panel.hidden = true;
@@ -64,6 +65,7 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
   const close = () => {
     current = null;
     panel.hidden = true;
+    panel.replaceChildren(); // names do not stay behind in the page
   };
   const dismiss = () => {
     close();
@@ -86,7 +88,7 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
     const body = el('div', 'body');
     const kinds = el('div', 'kinds');
     kinds.append(...text.kinds.map((k) => row('kind', k.icon, k.label)));
-    body.append(...(text.kinds.length ? [kinds] : []), ...text.notes.map((n) => el('p', 'note', n)), el('p', 'badge', 'ข้อมูลสมมติ'));
+    body.append(...(text.kinds.length ? [kinds] : []), ...text.notes.map((n) => el('p', 'note', n)), ...(source.fake ? [el('p', 'badge', 'ข้อมูลสมมติ')] : []));
 
     const say = el('p', 'note');
     const later = () => (say.textContent = 'ยังใช้ไม่ได้ จะทำในเฟส 5');
@@ -116,13 +118,23 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
     panel.replaceChildren(head(house, text.title), body);
   };
 
-  const load = latest((id: string) => source.household(id), show, () => {
+  const titleOf = (house: Anchor) => windowText(house, { members: [] } as unknown as Household, 0).title;
+
+  const load = latest((id: string) => source.household(id), show, (e) => {
     if (!current) return;
     const id = current.id;
     const body = el('div', 'body');
-    body.append(el('p', 'empty', 'โหลดข้อมูลไม่ได้'), button('action', 'ลองใหม่', () => load(id)));
-    panel.replaceChildren(head(current, windowText(current, { members: [] } as unknown as Household, 0).title), body);
+    if (needsLogin(e)) {
+      // what the map says of the place is for everyone; the household is not
+      const kinds = el('div', 'kinds');
+      kinds.append(...windowText(current, { members: [] } as unknown as Household, 0).kinds.map((k) => row('kind', k.icon, k.label)));
+      body.append(kinds, el('p', 'empty', `${errorText(e)}เพื่อดูข้อมูลครัวเรือน`), button('action login-here', 'เข้าสู่ระบบ', onLogin));
+    } else {
+      body.append(el('p', 'empty', errorText(e)), button('action', 'ลองใหม่', () => load(id)));
+    }
+    panel.replaceChildren(head(current, titleOf(current)), body);
   });
+  const wait = (house: Anchor) => panel.replaceChildren(head(house, titleOf(house)), el('p', 'body', 'กำลังโหลด...'));
 
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && current) dismiss();
@@ -133,12 +145,18 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
       const house = anchors.get(id);
       if (!house) return;
       current = house;
-      panel.replaceChildren(head(house, windowText(house, { members: [] } as unknown as Household, 0).title), el('p', 'body', 'กำลังโหลด...'));
+      wait(house);
       panel.scrollTop = 0;
       panel.hidden = false;
       load(id);
     },
     close,
+    /** The login changed: ask for the open house again. */
+    reload() {
+      if (!current) return;
+      wait(current);
+      load(current.id);
+    },
     /** On a computer: stand next to the house, whose right side will be at `houseRight`. */
     beside(houseRight: number) {
       panel.style.setProperty('--beside', `${cardLeft(houseRight, innerWidth, CARD * windowScale(innerWidth, innerHeight))}px`);

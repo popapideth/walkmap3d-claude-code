@@ -31,7 +31,10 @@ export function coveredBy(width: number, height: number, listBottom: number, und
     ...(isPhone(width, height)
       ? [{ left: 0, top: 0, right: 275, bottom: 145 }]
       : [{ left: 0, top: 0, right: 310, bottom: 110 }, { left: 0, top: 110, right: 220, bottom: 550 }]),
-    { left: width - 380, top: 0, right: width, bottom: listBottom },
+    // the search box and its list: further in on a computer, where log in stands between them and home
+    ...(isPhone(width, height)
+      ? [{ left: width - 380, top: 0, right: width, bottom: listBottom }]
+      : [{ left: width - 500, top: 0, right: width - 196, bottom: listBottom }, { left: width - 196, top: 0, right: width, bottom: 72 }]),
     { left: width - 80, top: 0, right: width, bottom: 220 },
     { left: 0, top: height - 72, right: 360, bottom: height },
   ];

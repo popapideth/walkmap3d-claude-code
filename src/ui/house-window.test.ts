@@ -83,6 +83,9 @@ describe('windowText', () => {
       lines: ['อายุ : ไม่ระบุ  |  เพศ : ไม่ระบุ', 'โรคประจำตัว : หอบหืด', 'ความพิการ : ทางการได้ยิน'],
     });
   });
+  it('writes a baby as under one year, not 0', () => {
+    expect(windowText(house, data([{ ...member, age: 0 }]), 1).members[0].lines[0]).toBe('อายุ : ต่ำกว่า 1 ปี  |  เพศ : ชาย');
+  });
   it('says an empty household has no data yet', () => {
     const text = windowText(house, data([]), 1);
     expect(text.empty).toBe('ยังไม่มีข้อมูล');

@@ -16,7 +16,10 @@ import { bestView, coveredBy, groupView, houseView, offScreen } from './ui/fit.t
 import { screenKind, uiScale } from './ui/scale.ts';
 import { createOffScreen } from './ui/off-screen.ts';
 import { createLayer } from './ui/labels.ts';
-import { mockSource } from './data/mock.ts';
+import { createBackend } from './data/backend.ts';
+import { applyAddedNumbers } from './data/demo.ts';
+import type { Backend } from './data/types.ts';
+import { mountAccount } from './ui/account.ts';
 import { createHouseWindow } from './ui/house-window.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#map')!;
@@ -41,7 +44,7 @@ async function loadMap(): Promise<MapData> {
   return data as MapData;
 }
 
-function start(renderer: THREE.WebGLRenderer, map: MapData) {
+function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
   const scene = buildScene(map);
   const camera = new THREE.PerspectiveCamera(45, 1, 10, 30000);
   const params = { ...DEFAULTS };
@@ -65,7 +68,6 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   const drawn = arrange(map);
   const anchors = houseAnchors(drawn);
   const layer = createLayer(document.querySelector<HTMLElement>('#overlay')!, anchors);
-  const source = mockSource(map);
   let windowOpen = false;
   /** The houses the last search found. */
   let found: Anchor[] = [];
@@ -109,7 +111,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
   const houseWindow = createHouseWindow(document.body, source, drawn, () => {
     select(null);
     searchBox.restore();
-  });
+  }, () => account.ask());
   /** Open a house and bring it to the middle of what its window leaves free. */
   const go = (id: string) => {
     const a = anchors.find((x) => x.id === id);
@@ -165,7 +167,27 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     clear() {
       setFound([]);
     },
+    login: () => account.ask(),
+    fake: source.fake,
   });
+  const account = mountAccount(document.body, source, {
+    loggedIn() {
+      // an open house is what was being asked for: a search run again would close it
+      if (windowOpen) {
+        houseWindow.reload();
+        searchBox.forgetLogin();
+      } else searchBox.rerun();
+    },
+    /** Whatever showed people goes away with the login, and the view starts over. */
+    loggedOut: () => goHome(),
+  });
+  const goHome = () => {
+    searchBox.clear();
+    searchBox.collapse();
+    select(null);
+    goal = { kind: 'view', to: homeState(aspect()) };
+    atHome = true;
+  };
   const setFound = (ids: string[]) => {
     found = anchors.filter((a) => ids.includes(a.id));
     several = false;
@@ -229,15 +251,14 @@ function start(renderer: THREE.WebGLRenderer, map: MapData) {
     },
   });
 
-  document.querySelector('#home')!.addEventListener('click', () => {
-    searchBox.clear();
-    searchBox.collapse();
-    select(null);
-    goal = { kind: 'view', to: homeState(aspect()) };
-    atHome = true;
-  });
+  document.querySelector('#home')!.addEventListener('click', goHome);
 
+  let phone = isPhone(innerWidth, innerHeight);
   const resize = () => {
+    // a screen that has just become a phone's starts with the symbol key put away
+    const was = phone;
+    phone = isPhone(innerWidth, innerHeight);
+    if (phone && !was) key.open = false;
     // only the computer styles in ui.css read these
     document.documentElement.style.setProperty('--ui', String(uiScale(innerWidth, innerHeight)));
     document.documentElement.dataset.screen = screenKind(innerWidth, innerHeight);
@@ -315,7 +336,18 @@ const showError = (message?: string) => {
 
 if (renderer) {
   loadMap().then(
-    (map) => start(renderer, map),
+    async (map) => {
+      let source: Backend;
+      try {
+        source = await createBackend(map);
+      } catch {
+        return showError('ตั้งค่าฐานข้อมูลใน .env.local ไม่ถูกต้อง');
+      }
+      // added numbers are worth a short wait, but the map does not depend on them
+      const late = new Promise<[]>((done) => setTimeout(() => done([]), 3000));
+      const added = await Promise.race([source.houseNumbers().catch(() => []), late]);
+      start(renderer, applyAddedNumbers(map, added), source);
+    },
     () => showError('โหลดข้อมูลแผนที่ไม่ได้ ลองเปิดหน้านี้ใหม่'),
   );
 } else showError();

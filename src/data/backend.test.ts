@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import data from '../../public/data/map.json';
+import type { MapData } from '../map/types.ts';
+import { search } from '../ui/search.ts';
+import { applyAddedNumbers, demoBackend } from './demo.ts';
+import { DataError, errorText, needsLogin } from './errors.ts';
+import { supabaseBackend, type Client } from './supabase.ts';
+
+const map = data as unknown as MapData;
+const memory = () => {
+  const kept = new Map<string, string>();
+  return {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  };
+};
+
+describe('errorText, as the contract words it', () => {
+  it.each([
+    [new DataError('42501', 'permission denied', 401), 'กรุณาเข้าสู่ระบบ'],
+    [new DataError('PGRST301', 'JWT expired', 401), 'ล็อกอินหมดอายุ กรุณาล็อกอินใหม่'],
+    [new DataError('P0001', 'account_inactive', 400), 'บัญชีนี้ใช้งานไม่ได้ ติดต่อผู้ดูแล'],
+    [new DataError('22023', 'query_too_short', 400), 'พิมพ์อย่างน้อย 2 ตัวอักษร'],
+    [new DataError('22023', 'query_too_long', 400), 'พิมพ์ไม่เกิน 100 ตัวอักษร'],
+    [new DataError('22023', 'house_not_found', 400), 'ไม่พบบ้านหลังนี้'],
+    [new DataError('', 'Failed to fetch', 0), 'เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง'],
+    [new Error('anything'), 'เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง'],
+  ])('%s', (error, text) => expect(errorText(error)).toBe(text));
+
+  it('knows which errors a login cures', () => {
+    expect(needsLogin(new DataError('42501', '', 401))).toBe(true);
+    expect(needsLogin(new DataError('PGRST301', '', 401))).toBe(true);
+    expect(needsLogin(new DataError('P0001', 'account_inactive', 400))).toBe(false);
+  });
+});
+
+describe('demoBackend (made-up data, no database)', () => {
+  it('gives the summary to anyone, and households only after a login', async () => {
+    const b = demoBackend(map, memory());
+    expect((await b.summary()).total).toBeGreaterThan(0);
+    await expect(b.household('h001')).rejects.toMatchObject({ code: '42501' });
+    await expect(b.searchPeople('สมมติ', 'name')).rejects.toMatchObject({ code: '42501' });
+    await b.signIn('tester', 'x');
+    expect((await b.household('h001')).house_id).toBe('h001');
+  });
+
+  it('remembers the login until sign out', async () => {
+    const storage = memory();
+    await demoBackend(map, storage).signIn(' Tester ', 'x');
+    const again = demoBackend(map, storage);
+    expect(await again.profile()).toEqual({ display_name: 'tester', role: 'staff' });
+    await again.signOut();
+    expect(await again.profile()).toBeNull();
+    await expect(again.household('h001')).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('refuses a bad username or an empty password', async () => {
+    const b = demoBackend(map, memory());
+    await expect(b.signIn('ab', 'x')).rejects.toMatchObject({ code: 'bad_login' });
+    await expect(b.signIn('tester', '')).rejects.toMatchObject({ code: 'bad_login' });
+  });
+});
+
+describe('supabaseBackend', () => {
+  type Reply = { data?: unknown; error?: { code: string; message: string } | null; status?: number };
+  function fake(replies: Record<string, Reply>, session = true) {
+    const calls: unknown[][] = [];
+    let listener = (_event: string) => {};
+    const client: Client = {
+      rpc: async (name, args) => {
+        calls.push([name, args]);
+        return { data: null, error: null, status: 200, ...replies[name] };
+      },
+      auth: {
+        getSession: async () => ({ data: { session: session ? {} : null } }),
+        signInWithPassword: async (cred) => {
+          calls.push(['signIn', cred]);
+          return { error: replies.signIn?.error ? { ...replies.signIn.error, status: replies.signIn.status } : null };
+        },
+        signOut: async (options) => {
+          calls.push(['signOut', options]);
+          return { error: null };
+        },
+        onAuthStateChange: (fn) => {
+          listener = fn;
+        },
+      },
+    };
+    return { calls, backend: supabaseBackend(client), emit: (e: string) => listener(e) };
+  }
+
+  it('calls the database functions with the names of the contract', async () => {
+    const f = fake({ search_people: { data: [] } });
+    await f.backend.household('h001');
+    await f.backend.searchPeople('สม', 'disease');
+    await f.backend.summary();
+    expect(f.calls).toEqual([
+      ['open_household', { p_house_id: 'h001' }],
+      ['search_people', { p_q: 'สม', p_kind: 'disease' }],
+      ['community_summary', undefined],
+    ]);
+  });
+
+  it('turns a database error into a DataError with its code and status', async () => {
+    const f = fake({ open_household: { error: { code: '42501', message: 'denied' }, status: 401 } });
+    await expect(f.backend.household('h001')).rejects.toMatchObject({ code: '42501', status: 401 });
+  });
+
+  it('logs in with the username as an address nobody can own', async () => {
+    const f = fake({ my_profile: { data: { display_name: 'ก', role: 'admin' } } });
+    expect(await f.backend.signIn(' Staff01 ', 'pw')).toEqual({ display_name: 'ก', role: 'admin' });
+    expect(f.calls[0]).toEqual(['signIn', { email: 'staff01@walkmap.invalid', password: 'pw' }]);
+  });
+
+  it('says the same for a wrong username or password', async () => {
+    const f = fake({ signIn: { error: { code: 'invalid_credentials', message: 'x' }, status: 400 } });
+    await expect(f.backend.signIn('staff01', 'no')).rejects.toMatchObject({ code: 'bad_login' });
+  });
+
+  it('does not keep the session of a closed account', async () => {
+    const f = fake({ my_profile: { error: { code: 'P0001', message: 'account_inactive' }, status: 400 } });
+    await expect(f.backend.signIn('staff01', 'pw')).rejects.toMatchObject({ message: 'account_inactive' });
+    expect(f.calls.at(-1)).toEqual(['signOut', { scope: 'local' }]);
+    expect(await f.backend.profile()).toBeNull();
+  });
+
+  it('has no profile without a session, and keeps a session through a network fault', async () => {
+    expect(await fake({}, false).backend.profile()).toBeNull();
+    const f = fake({ my_profile: { error: { code: '', message: 'Failed to fetch' }, status: 0 } });
+    expect(await f.backend.profile()).toEqual({ display_name: '', role: 'staff' });
+  });
+
+  it('tells the page when the session ends', () => {
+    const f = fake({});
+    let ended = 0;
+    f.backend.onSignedOut(() => ended++);
+    f.emit('TOKEN_REFRESHED');
+    f.emit('SIGNED_OUT');
+    expect(ended).toBe(1);
+  });
+});
+
+describe('applyAddedNumbers', () => {
+  it('numbers only the houses the map has no number for', () => {
+    const bare = map.houses.find((h) => h.no === null)!;
+    const numbered = map.houses.find((h) => h.no !== null)!;
+    const out = applyAddedNumbers(map, [
+      { house_id: bare.id, house_no: '999/1' },
+      { house_id: numbered.id, house_no: '999/2' },
+    ]);
+    expect(out.houses.find((h) => h.id === bare.id)!.no).toBe('999/1');
+    expect(out.houses.find((h) => h.id === numbered.id)!.no).toBe(numbered.no);
+  });
+});
+
+describe('search without a login', () => {
+  it('still finds numbers and shops by name, and asks for a login for people', async () => {
+    const b = demoBackend(map, memory());
+    const shop = map.houses.find((h) => h.name && h.name.length > 2)!;
+    expect((await search(shop.name!, map, b)).map((h) => h.houseId)).toContain(shop.id);
+    expect((await search('355', map, b)).length).toBe(2);
+    await expect(search('สมมติ', map, b)).rejects.toMatchObject({ code: '42501' });
+  });
+});

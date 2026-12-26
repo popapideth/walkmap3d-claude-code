@@ -68,6 +68,7 @@ export function mockSource(map: MapData): DataSource {
   };
 
   return {
+    fake: true,
     async summary() {
       const s = { total: 0, children: 0, working: 0, elderly: 0, unknown_age: 0 };
       for (const { age } of [...households.values()].flat()) {

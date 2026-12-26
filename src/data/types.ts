@@ -1,4 +1,4 @@
-/** The shapes of the data contract (section 4). The fake source now, Supabase in phase 4. */
+/** The shapes of the data contract (section 4), for the made-up data and for Supabase alike. */
 export type CommunitySummary = {
   total: number;
   children: number; // 0-14
@@ -32,8 +32,24 @@ export type Household = {
 export type SearchKind = 'name' | 'disease';
 export type SearchHit = { house_id: string; house_no: string | null; matched_names: string[] };
 
+export type MyProfile = { display_name: string; role: 'admin' | 'staff' };
+export type HouseNumber = { house_id: string; house_no: string };
+
 export type DataSource = {
+  /** The data is made up, and the page says so. */
+  fake: boolean;
   summary(): Promise<CommunitySummary>;
   household(houseId: string): Promise<Household>;
   searchPeople(q: string, kind: SearchKind): Promise<SearchHit[]>;
+};
+
+/** The data and the login that opens it. */
+export type Backend = DataSource & {
+  houseNumbers(): Promise<HouseNumber[]>;
+  /** null = not logged in. */
+  profile(): Promise<MyProfile | null>;
+  signIn(username: string, password: string): Promise<MyProfile>;
+  signOut(): Promise<void>;
+  /** The session ended, by the button or by itself. */
+  onSignedOut(fn: () => void): void;
 };

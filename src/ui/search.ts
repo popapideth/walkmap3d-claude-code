@@ -1,5 +1,6 @@
 /** What the one search box finds. Temple, school and bank are not searched (the user's choice). */
-import type { DataSource } from '../data/types.ts';
+import { needsLogin } from '../data/errors.ts';
+import type { DataSource, SearchHit } from '../data/types.ts';
 import type { House, MapData } from '../map/types.ts';
 import { normalizeNo } from '../map/validate.ts';
 import { whereAbout } from './where.ts';
@@ -43,7 +44,15 @@ export async function search(query: string, map: MapData, source: DataSource): P
   if (q.length < 2) return [];
 
   const shops = found((h) => !!h.name?.includes(q));
-  const [byName, byDisease] = await Promise.all([source.searchPeople(q, 'name'), source.searchPeople(q, 'disease')]);
+  let byName: SearchHit[];
+  let byDisease: SearchHit[];
+  try {
+    [byName, byDisease] = await Promise.all([source.searchPeople(q, 'name'), source.searchPeople(q, 'disease')]);
+  } catch (e) {
+    // a shop's name needs no login
+    if (shops.length && needsLogin(e)) return shops;
+    throw e;
+  }
   // A query is a name or a disease; should it be both, the longer list is the count.
   const people = new Map<string, { id: string; no: string | null; count: number }>();
   for (const p of [...byName, ...byDisease]) {

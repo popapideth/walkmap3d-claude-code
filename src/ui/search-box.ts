@@ -1,5 +1,6 @@
 /** The one search box, and the list under it when several houses match. */
 import type { Ndc } from '../camera/math.ts';
+import { errorText, needsLogin } from '../data/errors.ts';
 import { el, latest } from './dom.ts';
 import { windowScale } from './scale.ts';
 import { icon } from './icons.ts';
@@ -78,6 +79,10 @@ type Handlers = {
   /** Fly to this house and open its window. */
   choose(id: string): void;
   clear(): void;
+  /** A search for people needs a login. */
+  login(): void;
+  /** Counts of people in the results come from made-up households. */
+  fake: boolean;
 };
 
 export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<Hit[]>, on: Handlers) {
@@ -88,6 +93,7 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
   input.setAttribute('aria-label', input.placeholder);
   input.enterKeyHint = 'search';
   input.autocomplete = 'off';
+  input.maxLength = 100;
   const results = el('div', 'results');
   results.hidden = true;
   results.setAttribute('aria-live', 'polite');
@@ -159,7 +165,7 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     }));
     const head = el('p', '', `พบ ${hits.length} หลัง`);
     // counts of matching people come from the made-up households
-    if (hits.some((h) => h.note.startsWith('ตรง '))) head.append(el('span', 'badge', 'ข้อมูลสมมติ'));
+    if (on.fake && hits.some((h) => h.note.startsWith('ตรง '))) head.append(el('span', 'badge', 'ข้อมูลสมมติ'));
     const many = hits.length > 1;
     results.className = many ? 'results many' : 'results';
     again = null;
@@ -195,9 +201,14 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     if (step.kind === 'choose') choose(step.id);
   };
 
-  const look = latest(async (asked: Asked) => ({ ...asked, hits: await run(asked.q) }), show, () => {
+  const look = latest(async (asked: Asked) => ({ ...asked, hits: await run(asked.q) }), show, (e) => {
     on.dismiss();
-    message('ค้นไม่ได้ ลองอีกครั้ง');
+    if (!needsLogin(e)) return message(errorText(e));
+    message(`${errorText(e)}เพื่อค้นชื่อหรือโรค`);
+    const b = el('button', 'login-here', 'เข้าสู่ระบบ');
+    b.type = 'button';
+    b.addEventListener('click', () => on.login());
+    results.append(b);
   });
 
   /** Drop a search that is waiting or on its way. */
@@ -210,6 +221,8 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     cancel();
     input.value = '';
     results.hidden = true;
+    results.replaceChildren();
+    again = null;
     on.clear();
   };
 
@@ -256,5 +269,16 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
     return { top, under: !low ? 70 : results.classList.contains('folded') ? 64 : listCovers(innerHeight) };
   };
 
-  return { clear, cancel, collapse, restore, covers };
+  /** Ask again for what is typed, after a login. */
+  const rerun = () => {
+    const q = input.value.trim();
+    if (q) look({ q, entered: false });
+  };
+
+  /** Logged in from somewhere else: a list still asking for the login is out of date. */
+  const forgetLogin = () => {
+    if (results.querySelector('.login-here')) results.replaceChildren();
+  };
+
+  return { clear, cancel, collapse, restore, covers, rerun, forgetLogin };
 }
