@@ -446,6 +446,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
   /* a short message under the search box drops over the button */
   #left:has(.results:not([hidden])) { z-index: 5; }
 }
+/*
+ * Phones, in close on a chosen house (main.ts): the summary and the symbol key are away until the
+ * overview is back, and log out takes the summary button's place (the user's choice).
+ */
+@media (max-width: 700px), (max-height: 499px) {
+  body.close-up .summary, body.close-up .summary-button, body.close-up .legend { display: none; }
+  body.close-up .account { top: calc(144px + env(safe-area-inset-top)); }
+}
 /* on its side the window stands next to the buttons' column, which is narrow */
 @media (min-width: 701px) and (max-height: 499px) {
   body:has(.house-window:not([hidden])) .account { right: calc(4px + env(safe-area-inset-right)); padding: 0 4px; font-size: 12px; }

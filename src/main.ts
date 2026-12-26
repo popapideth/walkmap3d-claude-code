@@ -54,6 +54,8 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
   /** What the view is easing towards: a zoom level about a screen point, or a whole view (home). */
   let goal: { kind: 'zoom'; t: number; at: Ndc } | { kind: 'view'; to: State } | null = null;
   let atHome = true;
+  /** A house was chosen and the view is still in close on it: a phone puts the summary and the key away. */
+  let closeUp = false;
   /** The chosen house, until the user moves the map: it stays in the middle if the screen changes shape. */
   let kept: Anchor | null = null;
   const viewOf = (a: Anchor) => houseView(a, params, innerWidth, innerHeight);
@@ -117,6 +119,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
     const a = anchors.find((x) => x.id === id);
     if (!a) return;
     select(id);
+    closeUp = true;
     kept = a;
     const to = viewOf(a);
     stand(a, to);
@@ -185,6 +188,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
     searchBox.clear();
     searchBox.collapse();
     select(null);
+    closeUp = false;
     goal = { kind: 'view', to: homeState(aspect()) };
     atHome = true;
   };
@@ -303,6 +307,9 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
     last = now;
     if (!dirty) return;
     dirty = false;
+    // zoomed all the way out again is the overview too, without the home button
+    if (closeUp && !windowOpen && !goal && state.t <= homeState(aspect()).t + 0.05) closeUp = false;
+    document.body.classList.toggle('close-up', closeUp && isPhone(innerWidth, innerHeight));
     applyPose(camera, state, params, innerWidth, innerHeight);
     renderer.render(scene, camera);
     layer.update(state, params, innerWidth, innerHeight);
