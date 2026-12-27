@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc && vite build",
+    "build:site": "tsc && node tools/build-site.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "db:seed": "node tools/db-seed-houses.ts",
