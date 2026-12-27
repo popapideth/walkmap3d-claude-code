@@ -1,0 +1,7 @@
+// Cloudflare: the site is only the files in dist, with no server code. See docs/DEPLOY.md.
+{
+  "name": "walkmap3dv1",
+  "compatibility_date": "2026-12-25",
+  "workers_dev": true,
+  "assets": { "directory": "./dist" }
+}
