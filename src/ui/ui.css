@@ -371,6 +371,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-
   .roofs { font-size: clamp(13px, 4.05vw, 15.75px); }
   .roofs strong { font-size: 1.33em; }
   .roofs .icon { width: 1.6em; height: 1.6em; }
+  /* two lines, the number and "หลัง" together underneath: beside them stands the export button */
+  .roofs { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; column-gap: 8px; line-height: 1.3; }
+  .roofs .icon { grid-row: span 2; align-self: center; }
+  .roofs .icon + .wide { grid-column: 2 / -1; }
 }
 /* the arrows stand above it where the two would meet */
 @media (max-width: 1000px) {
