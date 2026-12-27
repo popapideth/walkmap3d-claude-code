@@ -249,3 +249,12 @@ describe('export', () => {
     expect(await logged('export')).toHaveLength(1);
   });
 });
+
+describe('change a number of a house with no data', () => {
+  it('works after it was split out empty', async () => {
+    await joined();
+    await split(await open('h001'), 'h004', []);
+    const out = await renumber(await open('h004'), '60');
+    expect([out.household_id, out.house_no]).toEqual([null, '60']);
+  });
+});

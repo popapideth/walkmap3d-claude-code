@@ -54,6 +54,25 @@ describe('the account', () => {
     return { root, made, out, names, form, dialog, end: (closed: boolean) => ended(closed), refuse: () => (allow = false) };
   }
 
+  it('tells the role at the page opening and takes it away with the login', async () => {
+    let ended = (_closed: boolean) => {};
+    const roles: (string | null)[] = [];
+    const source = {
+      fake: true,
+      profile: async () => ({ display_name: 'ก', role: 'admin' }),
+      onSignedOut: (fn: (closed: boolean) => void) => (ended = fn),
+    } as unknown as Backend;
+    mountAccount(new StubNode('body') as unknown as HTMLElement, source, {
+      loggedIn: () => {},
+      loggedOut: () => {},
+      mayLogOut: () => {},
+      role: (role) => roles.push(role),
+    });
+    await wait();
+    ended(false);
+    expect(roles).toEqual(['admin', null]);
+  });
+
   it('says when the login ended by itself, and whether the account was closed', async () => {
     const a = await account();
     a.end(false);

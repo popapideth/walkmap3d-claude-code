@@ -1,7 +1,8 @@
 /** The window for one house (PLAN.md section 6). */
-import { errorText, needsLogin } from '../data/errors.ts';
+import { adminErrorText, errorText, needsLogin } from '../data/errors.ts';
 import type { Backend, Household, Member } from '../data/types.ts';
 import type { MapData } from '../map/types.ts';
+import { createAdminPanel } from './admin-panel.ts';
 import { houseAnchors, type Anchor } from './anchors.ts';
 import { LEGEND } from './chrome.ts';
 import { createConfirm } from './confirm.ts';
@@ -80,8 +81,19 @@ export function createHouseWindow(
     return node;
   };
 
+  /** The account is the admin's. The database checks that itself; this only shows the buttons. */
+  let isAdmin = false;
+  /** Where the admin's buttons stand under the view that is showing. */
+  let slot: HTMLElement | null = null;
+  const dropAdmin = () => {
+    slot?.remove();
+    slot = null;
+    loadAdmin.cancel();
+  };
+
   const close = () => {
     popup.close(); // the question is out of date
+    dropAdmin();
     current = null;
     form = null;
     panel.classList.remove('editing');
@@ -114,6 +126,7 @@ export function createHouseWindow(
 
   const edit = (house: Anchor, data: Household) => {
     load.cancel();
+    dropAdmin();
     const made = createHouseForm(house, data, source, {
       saved(h) {
         // the map and the summary follow even if the form has been left meanwhile
@@ -176,7 +189,37 @@ export function createHouseWindow(
       body.append(...(text.updated ? [el('p', 'updated', text.updated)] : []), button('edit', '✎ แก้ไขข้อมูล', () => edit(house, data)));
     }
     panel.replaceChildren(head(house, text.title), body);
+    dropAdmin();
+    if (isAdmin) {
+      slot = el('div', 'admin-slot');
+      body.append(slot);
+      loadAdmin(data);
+    }
   };
+
+  const loadAdmin = latest(
+    (data: Household) => source.adminHouse(data.house_id).then((info) => ({ data, info })),
+    ({ data, info }) => {
+      const mine = slot;
+      if (!mine || current?.id !== info.house_id) return;
+      if (info.version !== data.version) return load(info.house_id); // somebody saved in between
+      mine.replaceChildren(
+        createAdminPanel(data, info, source, popup, {
+          changed(h) {
+            onSaved(h);
+            toast('บันทึกแล้ว', 'good');
+            show(h);
+          },
+          failed(words, stale) {
+            toast(words, 'bad');
+            if (stale) load(info.house_id);
+          },
+          live: () => slot === mine,
+        }),
+      );
+    },
+    (e) => slot?.replaceChildren(el('p', 'say', adminErrorText(e))),
+  );
 
   const titleOf = (house: Anchor) => windowText(house, { members: [] } as unknown as Household, 0).title;
 
@@ -209,6 +252,7 @@ export function createHouseWindow(
       if (!house || (form && current?.id === id)) return;
       form = null;
       panel.classList.remove('editing');
+      dropAdmin();
       current = house;
       wait(house);
       panel.scrollTop = 0;
@@ -219,8 +263,21 @@ export function createHouseWindow(
     editing: () => form !== null,
     dirty: () => form?.dirty() ?? false,
     leave: leaveThen,
-    /** A number was given: the house is named by it from now on. */
-    setNumber(id: string, no: string) {
+    /** The login is an admin's, or no longer one. */
+    setAdmin(yes: boolean) {
+      if (yes === isAdmin) return;
+      isAdmin = yes;
+      if (!yes) {
+        if (!slot) return;
+        popup.close();
+        dropAdmin();
+      } else if (current && !form) {
+        wait(current);
+        load(current.id);
+      }
+    },
+    /** A number was given, changed or taken away: the house is named by it from now on. */
+    setNumber(id: string, no: string | null) {
       const house = anchors.get(id);
       if (house) house.no = no;
     },

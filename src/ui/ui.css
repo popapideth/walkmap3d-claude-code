@@ -127,6 +127,21 @@ select:focus-visible { outline: 3px solid #0b63c5; outline-offset: 2px; }
   }
 }
 
+/* The admin's buttons under a house (admin-panel.ts). */
+.house-window .admin:not(:empty) { margin-top: 12px; border-top: 2px dashed #b9cbe0; padding-top: 8px; }
+.house-window .admin h3 { margin: 0 0 8px; color: #5b7690; font-size: 14px; text-align: center; }
+.house-window .admin .removed { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.house-window .admin .removed span { flex: 1; min-width: 0; }
+.house-window .admin button { min-height: 46px; padding: 0 14px; border: 1px solid #1769c2; border-radius: 12px; background: #fff; color: #1769c2; font: inherit; font-weight: 700; cursor: pointer; }
+.house-window .admin .fold > button, .house-window .admin .admin-box button { width: 100%; margin-bottom: 8px; }
+.house-window .admin .fold > button[hidden] { display: none; }
+.house-window .admin .admin-box button.main { background: #1769c2; color: #fff; }
+.house-window .admin input[name='new_no'] { display: block; width: 100%; min-height: 44px; margin: 4px 0 8px; box-sizing: border-box; padding: 0 10px; border: 1px solid #b9cbe0; border-radius: 10px; font: inherit; }
+.house-window .admin .pick { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.house-window .admin .pick input { width: 20px; height: 20px; margin: 0; }
+.house-window .say { color: #b91c1c; }
+.house-window .say:empty { display: none; }
+
 /* The page's own question, in the middle of the screen. */
 .confirm-box { width: min(320px, calc(100% - 32px)); box-sizing: border-box; padding: 20px; border: 0; border-radius: 20px; box-shadow: 0 4px 30px #0006; color: #16325c; text-align: center; }
 .confirm-box::backdrop { background: #0006; }

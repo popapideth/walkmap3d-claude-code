@@ -74,7 +74,7 @@ export function createLayer(root: HTMLElement, anchors: Anchor[]) {
       found = ids;
     },
     /** A number was given to a house that had none. */
-    setNumber(id: string, no: string) {
+    setNumber(id: string, no: string | null) {
       const house = byId.get(id);
       if (!house) return;
       house.no = no;

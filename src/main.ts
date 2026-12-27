@@ -44,7 +44,7 @@ async function loadMap(): Promise<MapData> {
   return data as MapData;
 }
 
-function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
+function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend, fromPage: Set<string>) {
   const scene = buildScene(map);
   const camera = new THREE.PerspectiveCamera(45, 1, 10, 30000);
   const params = { ...DEFAULTS };
@@ -126,7 +126,9 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
   }, () => account.ask(), (h) => {
     summary.refresh();
     const house = drawn.houses.find((x) => x.id === h.house_id);
-    if (house && house.no === null && h.house_no !== null) {
+    // only a number given from the page can change or go; the map's own numbers stay
+    if (house && (house.no === null || fromPage.has(house.id)) && house.no !== h.house_no) {
+      fromPage.add(house.id);
       house.no = h.house_no;
       layer.setNumber(h.house_id, h.house_no);
       houseWindow.setNumber(h.house_id, h.house_no);
@@ -205,6 +207,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
   });
   const account = mountAccount(document.body, source, {
     mayLogOut: (go) => houseWindow.leave(go),
+    role: (role) => houseWindow.setAdmin(role === 'admin'),
     loggedIn(name) {
       if (keptFor !== null) {
         const before = keptFor;
@@ -411,7 +414,10 @@ if (renderer) {
       // added numbers are worth a short wait, but the map does not depend on them
       const late = new Promise<[]>((done) => setTimeout(() => done([]), 3000));
       const added = await Promise.race([source.houseNumbers().catch(() => []), late]);
-      start(renderer, applyAddedNumbers(map, added), source);
+      const numbered = applyAddedNumbers(map, added);
+      // the houses that have a number only because the page gave it one
+      const fromPage = new Set(numbered.houses.filter((h, i) => h.no !== map.houses[i].no).map((h) => h.id));
+      start(renderer, numbered, source, fromPage);
     },
     () => showError('โหลดข้อมูลแผนที่ไม่ได้ ลองเปิดหน้านี้ใหม่'),
   );

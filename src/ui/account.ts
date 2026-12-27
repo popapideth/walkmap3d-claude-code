@@ -19,6 +19,8 @@ export function mountAccount(
     loggedOut(how: LoggedOut, name: string): boolean | void;
     /** Calls `go` unless the user would rather stay. */
     mayLogOut(go: () => void): void;
+    /** Whose buttons to show; null with no login. */
+    role?(role: MyProfile['role'] | null): void;
   },
 ) {
   const button = el('button', 'account', 'เข้าสู่ระบบ');
@@ -86,6 +88,7 @@ export function mountAccount(
     button.textContent = profile ? 'ออกจากระบบ' : 'เข้าสู่ระบบ';
     button.title = profile?.display_name ?? '';
     button.classList.toggle('in', profile !== null); // ui.css places the two differently on a phone
+    on.role?.(profile?.role ?? null);
   };
   /** What to do if the login that was asked for is given up. */
   let givenUp: (() => void) | null = null;
