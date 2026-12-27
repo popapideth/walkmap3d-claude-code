@@ -4,6 +4,10 @@
  * While the search box or a house window is open the bar is away: the home button goes back to the
  * top right, and the summary and log in buttons wait.
  */
+/* While the map is loading, or cannot be shown, only the words stand: no buttons, bar or compass. */
+body:has(#loading:not([hidden]), #error:not([hidden])) :is(#home, #compass) { display: none; }
+body:has(#loading:not([hidden]), #error:not([hidden]))::before { content: none; }
+
 @media (max-width: 700px) {
   :root { --bar-w: calc((100vw - 24px) / 4); --bar-top: calc(76px + env(safe-area-inset-bottom)); }
 
