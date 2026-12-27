@@ -52,6 +52,7 @@ describe('the export button', () => {
     expect(a.root.button('ส่งออก Excel')).toBeUndefined();
     a.made.show(true);
     expect(a.root.button('ส่งออก Excel')).toBeDefined();
+    expect(a.root.button('ส่งออก Excel')!.children[0].getAttribute('class')).toBe('icon'); // the sheet beside the words
     a.made.show(false);
     expect(a.root.button('ส่งออก Excel')).toBeUndefined();
   });

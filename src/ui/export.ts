@@ -5,6 +5,7 @@ import { adminErrorText } from '../data/errors.ts';
 import type { Admin, ExportRow } from '../data/types.ts';
 import type { createConfirm } from './confirm.ts';
 import { el } from './dom.ts';
+import { icon } from './icons.ts';
 import { createToast } from './toast.ts';
 
 const WARNING = 'ไฟล์นี้มีข้อมูลสุขภาพ ให้เก็บในคอมของ รพ.สต. เท่านั้น ห้ามส่งต่อ';
@@ -39,7 +40,8 @@ async function library() {
 }
 
 export function mountExport(root: HTMLElement, admin: Admin, popup: ReturnType<typeof createConfirm>, load = library) {
-  const button = el('button', 'export', 'ส่งออก Excel');
+  const button = el('button', 'export');
+  button.append(icon('excel'), el('span', '', 'ส่งออก Excel'));
   button.type = 'button';
   button.hidden = true;
   root.append(button);

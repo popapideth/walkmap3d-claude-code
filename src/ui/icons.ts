@@ -3,7 +3,7 @@ import type { HouseType } from '../map/types.ts';
 import { CROWN_DARK, CROWN_GOLD, CROWN_POINTS, CROWN_TIPS } from '../models/crown.ts';
 import { STAR_COLOUR, starPoints } from '../models/star.ts';
 
-export type IconName = HouseType | 'temple' | 'bank' | 'school' | 'volunteer' | 'village_head' | 'person' | 'people' | 'man' | 'woman' | 'unknown' | 'chart' | 'search' | 'eye' | 'eye_off' | 'done' | 'alert';
+export type IconName = HouseType | 'temple' | 'bank' | 'school' | 'volunteer' | 'village_head' | 'person' | 'people' | 'man' | 'woman' | 'unknown' | 'chart' | 'search' | 'eye' | 'eye_off' | 'done' | 'alert' | 'excel';
 
 const path = (d: string, fill: string) => `<path d="${d}" fill="${fill}"/>`;
 const rect = (x: number, y: number, w: number, h: number, fill: string) =>
@@ -36,6 +36,9 @@ const eye = '<path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-7-10-7z" fill
 
 const ICONS: Record<IconName, string> = {
   eye,
+  // a sheet with a cross on a green tab: the look of a spreadsheet file, drawn here
+  excel: rect(7, 2, 15, 20, '#fff') + [7, 12, 17].map((y) => rect(14, y, 6, 1.6, '#1d7044')).join('') +
+    rect(2, 5.5, 11.5, 13, '#0f5132') + '<path d="M5 9l5.500 6M10.500 9 5 15" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
   done: circle(12, 12, 11, '#2fa84f') + '<path d="M7 12.500l3.500 3.500 6.500-7" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
   alert: circle(12, 12, 11, '#e8492b') + rect(10.8, 6, 2.4, 8, '#fff') + circle(12, 17, 1.5, '#fff'),
   eye_off: eye + '<path d="M4 20 20 4" stroke="#1769c2" stroke-width="2.200" stroke-linecap="round"/>',
