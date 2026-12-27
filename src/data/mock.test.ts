@@ -230,3 +230,108 @@ describe('saving in the made-up data', () => {
     expect(await b.houseTypes()).toEqual(['บ้านเดี่ยว', 'ห้องแถว']);
   });
 });
+
+describe('the admin in the made-up data', () => {
+  // the two houses whose number 91 was taken off: no number, no data
+  const bare = () => ['h133', 'h236'].map((id) => ({ id }));
+  const person = (name: string) => ({
+    id: null, full_name: name, sex: 'male' as const, age_changed: true, age: 20, birth_year: null, chronic_disease: null, disability: null,
+  });
+  const input = (h: Household, over: Partial<SaveInput> = {}): SaveInput => ({
+    house_id: h.house_id,
+    version: h.version,
+    house_type: h.house_type ?? 'บ้านเดี่ยว',
+    members: h.members.map((m) => ({
+      id: m.id, full_name: m.full_name, sex: m.sex ?? 'male', age_changed: false, age: null, birth_year: null,
+      chronic_disease: m.chronic_disease, disability: m.disability,
+    })),
+    removed: [],
+    new_no: null,
+    share: null,
+    ...over,
+  });
+  const filled = async (s: ReturnType<typeof mockSource>) => {
+    for (const h of map.houses) {
+      const home = await s.household(h.id);
+      if (home.members.length > 1 && home.shared_house_ids.length === 1 && home.house_no) return home;
+    }
+    throw new Error('no filled house');
+  };
+  const takeOut = (s: ReturnType<typeof mockSource>, h: Household) =>
+    s.save(input(h, { members: input(h).members.slice(1), removed: [{ id: h.members[0].id, reason: 'moved' }] }));
+  /** A numberless house is given a number of its own, with one person. */
+  const numbered = async (s: ReturnType<typeof mockSource>, no = '9999') =>
+    s.save(input(await s.household(bare()[0].id), { members: [person('สมมติ ง')], new_no: no }));
+  /** A numberless house with nobody is joined into a household that has people. */
+  const joined = async (s: ReturnType<typeof mockSource>) => {
+    const home = await filled(s);
+    const loose = await s.household(bare()[0].id);
+    await s.save(input(loose, { new_no: home.house_no, share: true }));
+    return { home: await s.household(home.house_id), loose: loose.house_id };
+  };
+
+  it('lists who was taken out and puts them back last', async () => {
+    const s = mockSource(map);
+    const first = await filled(s);
+    const h = await takeOut(s, first);
+    const view = await s.adminHouse(h.house_id);
+    expect(view.removed).toEqual([{ id: first.members[0].id, full_name: first.members[0].full_name, reason: 'moved' }]);
+    await expect(s.restore(h.house_id, first.version, view.removed[0].id)).rejects.toMatchObject({ message: 'version_conflict' });
+    const out = await s.restore(h.house_id, h.version, view.removed[0].id);
+    expect(out.members.at(-1)!.full_name).toBe(first.members[0].full_name);
+    expect(out.members.map((m) => m.seq)).toEqual(out.members.map((_, i) => i + 1));
+    expect((await s.adminHouse(h.house_id)).removed).toEqual([]);
+    await expect(s.restore(h.house_id, out.version, view.removed[0].id)).rejects.toMatchObject({ message: 'members_mismatch' });
+  });
+
+  it('changes and removes only a number that was added', async () => {
+    const s = mockSource(map);
+    const h = await numbered(s);
+    expect((await s.adminHouse(h.house_id)).added_no).toBe('9999');
+    await expect(s.changeNumber(h.house_id, h.version, '012', false)).rejects.toMatchObject({ message: 'invalid:house_no:0' });
+    await expect(s.changeNumber(h.house_id, h.version, '9999', false)).rejects.toMatchObject({ message: 'nothing_to_save' });
+    const taken = (await filled(s)).house_no!;
+    await expect(s.changeNumber(h.house_id, h.version, taken, false)).rejects.toMatchObject({ message: 'number_taken' });
+    const out = await s.changeNumber(h.house_id, h.version, taken, true);
+    expect([out.house_no, out.shared_house_ids]).toEqual([taken, [h.house_id]]);
+    const gone = await s.changeNumber(h.house_id, out.version, null, false);
+    expect(gone.house_no).toBeNull();
+    expect(await s.houseNumbers()).toEqual([]);
+    const fixed = await filled(s);
+    await expect(s.changeNumber(fixed.house_id, fixed.version, '1234', false)).rejects.toMatchObject({ message: 'number_fixed' });
+  });
+
+  it('splits a joined house out with the ticked people', async () => {
+    const s = mockSource(map);
+    const { home, loose } = await joined(s);
+    await expect(s.changeNumber(loose, home.version, '1234', false)).rejects.toMatchObject({ message: 'split_first' });
+    expect((await s.adminHouse(home.house_id)).split_houses).toEqual([{ house_id: loose, house_no: home.house_no }]);
+    await expect(s.split(home.house_id, home.version, home.house_id, [])).rejects.toMatchObject({ message: 'not_shared' });
+    const moving = home.members[0];
+    const stay = await s.split(home.house_id, home.version, loose, [moving.id]);
+    const gone = await s.household(loose);
+    expect(gone.members.map((m) => m.full_name)).toEqual([moving.full_name]);
+    expect([gone.house_no, gone.version, stay.version]).toEqual([home.house_no, home.version! + 1, home.version! + 1]);
+    expect(stay.members).toHaveLength(home.members.length - 1);
+    expect(stay.shared_house_ids).toEqual([home.house_id]);
+  });
+
+  it('splits an empty house out with no data, and it keeps its number', async () => {
+    const s = mockSource(map);
+    const { home, loose } = await joined(s);
+    await s.split(home.house_id, home.version, loose, []);
+    const gone = await s.household(loose);
+    expect([gone.household_id, gone.house_no]).toEqual([null, home.house_no]);
+  });
+
+  it('exports the people who are still there', async () => {
+    const s = mockSource(map);
+    const total = (await s.summary()).total;
+    const first = await filled(s);
+    await takeOut(s, first);
+    const rows = await s.exportRows();
+    expect(rows).toHaveLength(total - 1);
+    expect(rows.some((r) => r.full_name === first.members[0].full_name && r.house_no === first.house_no)).toBe(false);
+    expect(rows.find((r) => r.house_no === first.house_no)).toMatchObject({ seq: 1, house_type: 'บ้านเดี่ยว' });
+  });
+});

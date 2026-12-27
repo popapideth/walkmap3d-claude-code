@@ -64,6 +64,39 @@ export type Editing = {
   houseTypes(): Promise<string[]>;
 };
 
+/** A person taken out of a household, who can be put back. */
+export type RemovedMember = { id: string; full_name: string; reason: RemoveReason };
+
+/** What the admin's buttons need to know about one house. */
+export type AdminHouse = {
+  house_id: string;
+  version: number | null;
+  added_no: string | null; // only a number given from the page can be changed there
+  removed: RemovedMember[];
+  split_houses: { house_id: string; house_no: string }[]; // houses that can leave this household
+};
+
+export type ExportRow = {
+  house_no: string | null;
+  house_type: string | null;
+  seq: number;
+  full_name: string;
+  sex: 'male' | 'female' | null;
+  age: number | null;
+  chronic_disease: string | null;
+  disability: string | null;
+};
+
+/** For the admin only. The database checks the role itself. */
+export type Admin = {
+  adminHouse(houseId: string): Promise<AdminHouse>;
+  restore(houseId: string, version: number | null, memberId: string): Promise<Household>;
+  /** null takes the number away. */
+  changeNumber(houseId: string, version: number | null, no: string | null, confirmUsed: boolean): Promise<Household>;
+  split(houseId: string, version: number | null, leavingHouseId: string, memberIds: string[]): Promise<Household>;
+  exportRows(): Promise<ExportRow[]>;
+};
+
 export type SearchKind = 'name' | 'disease';
 export type SearchHit = { house_id: string; house_no: string | null; matched_names: string[] };
 
@@ -79,7 +112,7 @@ export type DataSource = {
 };
 
 /** The data and the login that opens it. */
-export type Backend = DataSource & Editing & {
+export type Backend = DataSource & Editing & Admin & {
   houseNumbers(): Promise<HouseNumber[]>;
   /** null = not logged in. */
   profile(): Promise<MyProfile | null>;

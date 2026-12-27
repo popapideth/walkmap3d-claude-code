@@ -62,6 +62,13 @@ export function supabaseBackend(client: Client): Backend {
       }),
     checkHouseNo: (houseId, no, hasMembers) => held('check_house_no', { p_house_id: houseId, p_no: no, p_has_members: hasMembers }),
     houseTypes: () => held('house_types'),
+    adminHouse: (houseId) => held('admin_house', { p_house_id: houseId }),
+    restore: (houseId, version, memberId) => held('admin_restore', { p_house_id: houseId, p_version: version, p_member_id: memberId }),
+    changeNumber: (houseId, version, no, confirmUsed) =>
+      held('admin_change_number', { p_house_id: houseId, p_version: version, p_new_no: no, p_confirm_used: confirmUsed }),
+    split: (houseId, version, leavingHouseId, memberIds) =>
+      held('admin_split', { p_house_id: houseId, p_version: version, p_leaving_house_id: leavingHouseId, p_member_ids: memberIds }),
+    exportRows: () => held('admin_export'),
     async profile() {
       const { data } = await client.auth.getSession();
       if (!data.session || !open) return null;

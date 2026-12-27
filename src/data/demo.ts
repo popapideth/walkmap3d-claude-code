@@ -19,10 +19,14 @@ export function demoBackend(map: MapData, storage: Store): Backend {
   const source = mockSource(map, () => storage.getItem(KEY) ?? '');
   const profile = (): MyProfile | null => {
     const name = storage.getItem(KEY);
-    return name ? { display_name: name, role: 'staff' } : null;
+    return name ? { display_name: name, role: name === 'admin' ? 'admin' : 'staff' } : null;
   };
   const loggedIn = () => {
     if (!profile()) throw new DataError('42501', 'not_logged_in', 401);
+  };
+  const asAdmin = () => {
+    loggedIn();
+    if (profile()!.role !== 'admin') throw new DataError('42501', 'not_admin', 403);
   };
   return {
     fake: true,
@@ -49,6 +53,26 @@ export function demoBackend(map: MapData, storage: Store): Backend {
     async houseTypes() {
       loggedIn();
       return source.houseTypes();
+    },
+    async adminHouse(houseId) {
+      asAdmin();
+      return source.adminHouse(houseId);
+    },
+    async restore(houseId, version, memberId) {
+      asAdmin();
+      return source.restore(houseId, version, memberId);
+    },
+    async changeNumber(houseId, version, no, confirmUsed) {
+      asAdmin();
+      return source.changeNumber(houseId, version, no, confirmUsed);
+    },
+    async split(houseId, version, leavingHouseId, memberIds) {
+      asAdmin();
+      return source.split(houseId, version, leavingHouseId, memberIds);
+    },
+    async exportRows() {
+      asAdmin();
+      return source.exportRows();
     },
     async profile() {
       return profile();

@@ -46,6 +46,26 @@ export function saveErrorText(e: unknown) {
   return known ? errorText(e) : 'ยังไม่ได้บันทึก ลองใหม่อีกครั้ง';
 }
 
+const ADMIN_WORDS: Record<string, string> = {
+  not_admin: 'บัญชีนี้ไม่ใช่ผู้ดูแล',
+  too_many_members: 'ครัวเรือนนี้มีครบ 30 คนแล้ว กู้คืนไม่ได้',
+  number_fixed: 'เลขบ้านนี้แก้จากหน้าเว็บไม่ได้',
+  split_first: 'ต้องแยกครัวเรือนก่อน จึงแก้เลขได้',
+  nothing_to_save: 'เป็นเลขเดิม ไม่มีอะไรเปลี่ยน',
+  not_shared: 'บ้านหลังนี้แยกครัวเรือนไม่ได้',
+  house_not_found: 'ไม่พบบ้านหลังนี้',
+};
+
+/** After an admin's button: anything that is not a clear refusal means it may be tried again. */
+export function adminErrorText(e: unknown) {
+  if (e instanceof DataError) {
+    const known = ADMIN_WORDS[e.message] ?? refusal(e.message);
+    if (known) return known;
+    if (needsLogin(e) || e.message === 'account_inactive') return errorText(e);
+  }
+  return 'ยังไม่ได้ทำ ลองใหม่อีกครั้ง';
+}
+
 export function errorText(e: unknown) {
   if (e instanceof DataError) {
     const refused = refusal(e.message);

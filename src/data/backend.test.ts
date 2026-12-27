@@ -3,7 +3,7 @@ import data from '../../public/data/map.json';
 import type { MapData } from '../map/types.ts';
 import { search } from '../ui/search.ts';
 import { applyAddedNumbers, demoBackend } from './demo.ts';
-import { DataError, errorText, needsLogin, saveErrorText } from './errors.ts';
+import { adminErrorText, DataError, errorText, needsLogin, saveErrorText } from './errors.ts';
 import { supabaseBackend, type Client } from './supabase.ts';
 
 const map = data as unknown as MapData;
@@ -148,6 +148,28 @@ describe('supabaseBackend', () => {
     ]);
   });
 
+  it('each admin call goes to its function with the p_ names', async () => {
+    const f = fake({});
+    await f.backend.adminHouse('h001');
+    await f.backend.restore('h001', 2, 'm1');
+    await f.backend.changeNumber('h004', 3, null, true);
+    await f.backend.split('h001', 4, 'h004', ['m1']);
+    await f.backend.exportRows();
+    expect(f.calls).toEqual([
+      ['admin_house', { p_house_id: 'h001' }],
+      ['admin_restore', { p_house_id: 'h001', p_version: 2, p_member_id: 'm1' }],
+      ['admin_change_number', { p_house_id: 'h004', p_version: 3, p_new_no: null, p_confirm_used: true }],
+      ['admin_split', { p_house_id: 'h001', p_version: 4, p_leaving_house_id: 'h004', p_member_ids: ['m1'] }],
+      ['admin_export', undefined],
+    ]);
+  });
+
+  it('not_admin does not end the login', async () => {
+    const f = fake({ admin_house: { error: { code: '42501', message: 'not_admin' }, status: 403 } });
+    await expect(f.backend.adminHouse('h001')).rejects.toMatchObject({ message: 'not_admin' });
+    expect(f.calls.map((c) => c[0])).toEqual(['admin_house']);
+  });
+
   it('save on a closed account signs out and reports accountClosed true', async () => {
     const f = fake({ save_household: { error: { code: 'P0001', message: 'account_inactive' }, status: 400 } });
     const ended: boolean[] = [];
@@ -245,5 +267,38 @@ describe('search without a login', () => {
     expect((await search(shop.name!, map, b)).map((h) => h.houseId)).toContain(shop.id);
     expect((await search('355', map, b)).length).toBe(2);
     await expect(search('สมมติ', map, b)).rejects.toMatchObject({ code: '42501' });
+  });
+});
+
+describe('words for an admin action that failed', () => {
+  it.each([
+    ['42501', 'not_admin', 403, 'บัญชีนี้ไม่ใช่ผู้ดูแล'],
+    ['P0001', 'version_conflict', 400, 'มีการบันทึกบ้านนี้ไปแล้ว'],
+    ['P0001', 'members_mismatch', 400, 'มีการบันทึกบ้านนี้ไปแล้ว'],
+    ['P0001', 'too_many_members', 400, 'ครัวเรือนนี้มีครบ 30 คนแล้ว กู้คืนไม่ได้'],
+    ['22023', 'number_fixed', 400, 'เลขบ้านนี้แก้จากหน้าเว็บไม่ได้'],
+    ['P0001', 'split_first', 400, 'ต้องแยกครัวเรือนก่อน จึงแก้เลขได้'],
+    ['P0001', 'number_taken', 400, 'เลขนี้มีบ้านอื่นใช้แล้ว'],
+    ['22023', 'nothing_to_save', 400, 'เป็นเลขเดิม ไม่มีอะไรเปลี่ยน'],
+    ['22023', 'invalid:house_no:0', 400, 'บ้านเลขที่ไม่ถูกต้อง'],
+    ['22023', 'not_shared', 400, 'บ้านหลังนี้แยกครัวเรือนไม่ได้'],
+    ['22023', 'house_not_found', 400, 'ไม่พบบ้านหลังนี้'],
+    ['P0001', 'account_inactive', 400, 'บัญชีนี้ใช้งานไม่ได้ ติดต่อผู้ดูแล'],
+    ['PGRST301', 'JWT expired', 401, 'ล็อกอินหมดอายุ กรุณาล็อกอินใหม่'],
+    ['P0001', 'save_failed', 400, 'ยังไม่ได้ทำ ลองใหม่อีกครั้ง'],
+    ['', 'Failed to fetch', 0, 'ยังไม่ได้ทำ ลองใหม่อีกครั้ง'],
+  ])('%s %s', (code, message, status, text) => expect(adminErrorText(new DataError(code, message, status))).toBe(text));
+});
+
+describe('the made-up admin', () => {
+  it('is the user named admin, and nobody else', async () => {
+    const b = demoBackend(map, memory());
+    expect((await b.signIn('tester', 'x')).role).toBe('staff');
+    await expect(b.adminHouse('h001')).rejects.toMatchObject({ message: 'not_admin' });
+    await expect(b.exportRows()).rejects.toMatchObject({ message: 'not_admin' });
+    expect((await b.signIn('admin', 'x')).role).toBe('admin');
+    expect((await b.adminHouse('h001')).house_id).toBe('h001');
+    await b.signOut();
+    await expect(b.adminHouse('h001')).rejects.toMatchObject({ code: '42501' });
   });
 });

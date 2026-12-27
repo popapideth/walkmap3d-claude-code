@@ -1,7 +1,7 @@
 /** Made-up households, the same on every load. No real person is in here. */
 import type { House, MapData } from '../map/types.ts';
 import { DataError } from './errors.ts';
-import type { DataSource, Editing, Household, HouseNumber, Member, SaveInput } from './types.ts';
+import type { Admin, DataSource, Editing, ExportRow, HouseNumber, Household, Member, RemoveReason, SaveInput } from './types.ts';
 
 const FIRST = ['ตัวอย่าง', 'ทดสอบ', 'จำลอง', 'สาธิต', 'ฝึกหัด', 'ลองดู'];
 const LAST = ['สมมติหนึ่ง', 'สมมติสอง', 'สมมติสาม', 'สมมติสี่', 'สมมติห้า', 'สมมติหก', 'สมมติเจ็ด', 'สมมติแปด'];
@@ -56,6 +56,7 @@ type Home = {
   updated_at: string | null;
   updated_by_name: string | null;
   members: Member[];
+  removed: { member: Member; reason: RemoveReason }[];
 };
 
 const HOUSE_TYPES = ['บ้านเดี่ยว', 'ห้องแถว'];
@@ -70,7 +71,7 @@ const some = (text: string | null) => {
  * The made-up data, kept in memory: what is saved is gone on reload.
  * It answers as save_household does (supabase/phase5.sql). `who` is the name put on a save.
  */
-export function mockSource(map: MapData, who: () => string = () => 'ผู้ใช้ทดลอง'): DataSource & Editing & { houseNumbers(): Promise<HouseNumber[]> } {
+export function mockSource(map: MapData, who: () => string = () => 'ผู้ใช้ทดลอง'): DataSource & Editing & Admin & { houseNumbers(): Promise<HouseNumber[]> } {
   const homes = new Map<string, Home>();
   const homeOf = new Map<string, string>(); // house id -> household id
   const added = new Map<string, string>(); // house id -> the number given in this page
@@ -79,7 +80,7 @@ export function mockSource(map: MapData, who: () => string = () => 'ผู้ใ
     const list = NO_DATA.has(h.id) ? [] : members(keyOf(h));
     if (!list.length) continue;
     const id = `hh-${keyOf(h)}`;
-    if (!homes.has(id)) homes.set(id, { no: h.no, type: HOUSE_TYPES[0], version: 1, updated_at: null, updated_by_name: null, members: list });
+    if (!homes.has(id)) homes.set(id, { no: h.no, type: HOUSE_TYPES[0], version: 1, updated_at: null, updated_by_name: null, members: list, removed: [] });
     homeOf.set(h.id, id);
   }
 
@@ -172,19 +173,25 @@ export function mockSource(map: MapData, who: () => string = () => 'ผู้ใ
     let created = false;
     if (!home && !join) {
       id = `hh-new-${++made}`;
-      home = { no: numberOf(house), type, version: 1, updated_at: null, updated_by_name: null, members: [] };
+      home = { no: numberOf(house), type, version: 1, updated_at: null, updated_by_name: null, members: [], removed: [] };
       homes.set(id, home);
       for (const x of map.houses) if (x.id === house.id || (house.no !== null && x.no === house.no)) homeOf.set(x.id, id);
       created = true;
     } else if (home && type) home.type = type;
-    if (home) home.members = list;
+    if (home) {
+      home.members = list;
+      for (const r of input.removed) home.removed.push({ member: active.find((m) => m.id === r.id)!, reason: r.reason });
+    }
 
     let target: Home;
     if (join) {
       target = homes.get(join)!;
       version = Math.max(version, target.version);
       homeOf.set(house.id, join);
-      if (home) home.no = null;
+      if (home) {
+        home.no = null;
+        target.removed.push(...home.removed.splice(0)); // they go where the house goes
+      }
       target.no ??= no;
     } else {
       target = home!;
@@ -193,6 +200,7 @@ export function mockSource(map: MapData, who: () => string = () => 'ผู้ใ
           for (const x of housesOf(other)) homeOf.set(x, id!);
           version = Math.max(version, homes.get(other)!.version);
           homes.get(other)!.no = null;
+          target.removed.push(...homes.get(other)!.removed.splice(0));
           created = false;
         }
         for (const x of use!.loose) homeOf.set(x.id, id!);
@@ -206,8 +214,134 @@ export function mockSource(map: MapData, who: () => string = () => 'ผู้ใ
     return household(house);
   }
 
+  // ---------------------------------------------------------------- the admin (supabase/phase5-admin.sql)
+
+  /** The house and its household, if the version that was opened is still the one there. */
+  function opened(houseId: string, version: number | null) {
+    const house = houseOf(houseId);
+    const id = homeOf.get(house.id) ?? null;
+    const home = id ? homes.get(id)! : null;
+    if (version !== (home?.version ?? null)) throw refuse('version_conflict');
+    return { house, id, home };
+  }
+  const touch = (home: Home) => {
+    home.members.forEach((m, i) => (m.seq = i + 1));
+    home.version++;
+    home.updated_at = new Date().toISOString();
+    home.updated_by_name = who();
+  };
+  /** The number a house has only because it was given from the page. */
+  const addedTo = (h: House) => (h.no === null ? (added.get(h.id) ?? null) : null);
+
+  function restore(houseId: string, version: number | null, memberId: string): Household {
+    const { house, home } = opened(houseId, version);
+    const at = home?.removed.findIndex((r) => r.member.id === memberId) ?? -1;
+    if (!home || at < 0) throw refuse('members_mismatch');
+    if (home.members.length >= 30) throw refuse('too_many_members');
+    home.members.push(...home.removed.splice(at, 1).map((r) => r.member));
+    touch(home);
+    return household(house);
+  }
+
+  function changeNumber(houseId: string, version: number | null, no: string | null, confirmUsed: boolean): Household {
+    if (no !== null && !/^[1-9]\d{0,3}(\/[1-9]\d{0,3})?$/.test(no)) throw refuse('invalid:house_no:0');
+    const { house, id, home } = opened(houseId, version);
+    const before = addedTo(house);
+    if (before === null) throw refuse('number_fixed');
+    if (no === before) throw refuse('nothing_to_save');
+    if (id && housesOf(id).length > 1) throw refuse('split_first');
+    if (no !== null && !confirmUsed && numberUse(house, no, false).used) throw refuse('number_taken');
+    if (no === null) added.delete(house.id);
+    else added.set(house.id, no);
+    if (home) {
+      home.no = no;
+      touch(home);
+    }
+    return household(house);
+  }
+
+  function split(houseId: string, version: number | null, leavingHouseId: string, memberIds: string[]): Household {
+    const { house, id, home } = opened(houseId, version);
+    const leaving = map.houses.find((h) => h.id === leavingHouseId);
+    if (!home || !leaving || homeOf.get(leaving.id) !== id || addedTo(leaving) === null || housesOf(id!).length < 2) {
+      throw refuse('not_shared');
+    }
+    const ids = new Set(memberIds);
+    const moving = home.members.filter((m) => ids.has(m.id));
+    if (moving.length !== ids.size) throw refuse('members_mismatch');
+    homeOf.delete(leaving.id);
+    if (moving.length) {
+      const made_id = `hh-new-${++made}`;
+      const fresh: Home = {
+        no: added.get(leaving.id)!,
+        type: home.type,
+        // the count goes on, so a screen left open before the split cannot save over it
+        version: home.version,
+        updated_at: null,
+        updated_by_name: null,
+        members: moving,
+        removed: [],
+      };
+      touch(fresh);
+      homes.set(made_id, fresh);
+      homeOf.set(leaving.id, made_id);
+      home.members = home.members.filter((m) => !ids.has(m.id));
+    }
+    const left = map.houses.filter((h) => homeOf.get(h.id) === id);
+    if (!left.some((h) => h.no === home.no || added.get(h.id) === home.no)) {
+      home.no = left.map((h) => h.no).filter(Boolean).sort()[0] ?? left.map((h) => added.get(h.id)).filter(Boolean).sort()[0] ?? null;
+    }
+    touch(home);
+    return household(house);
+  }
+
+  const exportRows = (): ExportRow[] =>
+    [...homes]
+      .map(([id, home]) => ({ id, home, no: home.no ?? map.houses.filter((h) => homeOf.get(h.id) === id).map(numberOf).filter(Boolean).sort()[0] ?? null }))
+      .sort((a, b) => (a.no ?? '\uffff').localeCompare(b.no ?? '\uffff') || a.id.localeCompare(b.id))
+      .flatMap(({ home, no }) =>
+        home.members.map((m) => ({
+          house_no: no,
+          house_type: home.type,
+          seq: m.seq,
+          full_name: m.full_name,
+          sex: m.sex,
+          age: m.age,
+          chronic_disease: m.chronic_disease,
+          disability: m.disability,
+        })),
+      );
+
   return {
     fake: true,
+    async adminHouse(houseId) {
+      const house = houseOf(houseId);
+      const id = homeOf.get(house.id) ?? null;
+      const home = id ? homes.get(id)! : null;
+      const shared = id ? housesOf(id) : [];
+      return {
+        house_id: house.id,
+        version: home?.version ?? null,
+        added_no: addedTo(house),
+        removed: (home?.removed ?? []).map(({ member, reason }) => ({ id: member.id, full_name: member.full_name, reason })),
+        split_houses: shared.length < 2 ? [] : shared.flatMap((x) => {
+          const house_no = addedTo(houseOf(x));
+          return house_no === null ? [] : [{ house_id: x, house_no }];
+        }),
+      };
+    },
+    async restore(houseId, version, memberId) {
+      return restore(houseId, version, memberId);
+    },
+    async changeNumber(houseId, version, no, confirmUsed) {
+      return changeNumber(houseId, version, no, confirmUsed);
+    },
+    async split(houseId, version, leavingHouseId, memberIds) {
+      return split(houseId, version, leavingHouseId, memberIds);
+    },
+    async exportRows() {
+      return exportRows();
+    },
     async summary() {
       const s = { total: 0, children: 0, working: 0, elderly: 0, unknown_age: 0 };
       for (const { age } of [...homes.values()].flatMap((h) => h.members)) {
