@@ -16,7 +16,7 @@ export function applyAddedNumbers(map: MapData, added: HouseNumber[]): MapData {
 
 /** Any well formed username and any password get in: there is nothing real behind it. */
 export function demoBackend(map: MapData, storage: Store): Backend {
-  const source = mockSource(map);
+  const source = mockSource(map, () => storage.getItem(KEY) ?? '');
   const profile = (): MyProfile | null => {
     const name = storage.getItem(KEY);
     return name ? { display_name: name, role: 'staff' } : null;
@@ -36,7 +36,19 @@ export function demoBackend(map: MapData, storage: Store): Backend {
       return source.searchPeople(q, kind);
     },
     async houseNumbers() {
-      return [];
+      return source.houseNumbers();
+    },
+    async save(input) {
+      loggedIn();
+      return source.save(input);
+    },
+    async checkHouseNo(houseId, no, hasMembers) {
+      loggedIn();
+      return source.checkHouseNo(houseId, no, hasMembers);
+    },
+    async houseTypes() {
+      loggedIn();
+      return source.houseTypes();
     },
     async profile() {
       return profile();
