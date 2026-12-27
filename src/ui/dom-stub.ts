@@ -1,5 +1,15 @@
 /** Just enough of the page for the tests of the house window and its form. Used by the tests only. */
+/** What was brought into view and given the cursor, newest last. */
+export const seen: { scrolled: StubNode[]; focused: StubNode[] } = { scrolled: [], focused: [] };
+
 export class StubNode {
+  placeholder = '';
+  scrollIntoView() {
+    seen.scrolled.push(this);
+  }
+  focus() {
+    seen.focused.push(this);
+  }
   children: StubNode[] = [];
   parent: StubNode | null = null;
   attributes = new Map<string, string>();

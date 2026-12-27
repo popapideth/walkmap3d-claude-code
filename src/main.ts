@@ -74,9 +74,12 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
   let openId: string | null = null;
   /** The account a typed form is being kept for, while the login is asked for again. */
   let keptFor: string | null = null;
-  /** May the user's action go on to this house (null = away from any)? Asks before typed data is dropped. */
-  const mayGo = (id: string | null) =>
-    id !== null && id === openId && houseWindow.editing() ? false : houseWindow.canLeave();
+  /** The user's action towards a house (null = away from any). Asks before typed data is dropped. */
+  const towards = (id: string | null, go: () => void) => {
+    // the house being edited is already there
+    if (id !== null && id === openId && houseWindow.editing()) return;
+    houseWindow.leave(go);
+  };
   /** The houses the last search found. */
   let found: Anchor[] = [];
   /** Several of them are being shown, so the summary makes room. */
@@ -154,10 +157,18 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
   const left = document.querySelector<HTMLElement>('#left')!;
   // The summary opens over the other things, so they are put away for it, and it for them.
   const summary = mountSummary(document.body, source, () => {
-    if (!houseWindow.canLeave()) return false;
-    select(null);
-    searchBox.collapse();
-    if (isPhone(innerWidth, innerHeight)) key.open = false;
+    const away = () => {
+      select(null);
+      searchBox.collapse();
+      if (isPhone(innerWidth, innerHeight)) key.open = false;
+    };
+    if (!houseWindow.dirty()) return away();
+    // the panel opens after the answer, not before
+    houseWindow.leave(() => {
+      away();
+      summary.show();
+    });
+    return false;
   });
   left.addEventListener('pointerdown', () => summary.fold());
   left.addEventListener('focusin', () => summary.fold());
@@ -172,7 +183,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
       dirty = true; // the arrows count again
     },
     dismiss() {
-      if (houseWindow.canLeave()) select(null);
+      houseWindow.leave(() => select(null));
     },
     found(ids) {
       setFound(ids);
@@ -185,9 +196,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
       several = true;
       dirty = true;
     },
-    choose: (id) => {
-      if (mayGo(id)) go(id);
-    },
+    choose: (id) => towards(id, () => go(id)),
     clear() {
       setFound([]);
     },
@@ -195,7 +204,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
     fake: source.fake,
   });
   const account = mountAccount(document.body, source, {
-    mayLogOut: () => houseWindow.canLeave(),
+    mayLogOut: (go) => houseWindow.leave(go),
     loggedIn(name) {
       if (keptFor !== null) {
         const before = keptFor;
@@ -268,13 +277,14 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
   attachControls(canvas, {
     tap(px, py) {
       const id = layer.labelAt(px, py) ?? pickHouse(anchors, state, params, innerWidth, innerHeight, px, py);
-      if (!mayGo(id)) return;
-      // A tap is newer than anything still flying or being searched for.
-      searchBox.cancel();
-      searchBox.collapse();
-      goal = null;
-      if (id) go(id);
-      else select(null);
+      towards(id, () => {
+        // A tap is newer than anything still flying or being searched for.
+        searchBox.cancel();
+        searchBox.collapse();
+        goal = null;
+        if (id) go(id);
+        else select(null);
+      });
     },
     pan(from, to) {
       kept = null;
@@ -298,7 +308,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
   });
 
   document.querySelector('#home')!.addEventListener('click', () => {
-    if (houseWindow.canLeave()) goHome();
+    houseWindow.leave(goHome);
   });
   // closing or reloading the page asks too
   addEventListener('beforeunload', (e) => {

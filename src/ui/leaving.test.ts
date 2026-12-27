@@ -44,7 +44,9 @@ describe('the account', () => {
         out.push(how);
         return keep && how.forced && !how.accountClosed;
       },
-      mayLogOut: () => allow,
+      mayLogOut: (go) => {
+        if (allow) go();
+      },
     });
     await wait();
     const form = root.shown().find((n) => n.tag === 'form')!;

@@ -80,6 +80,9 @@
 .house-window .updated { color: #5b7690; font-size: 13px; text-align: center; }
 .house-form { padding: 6px 12px 0; }
 .house-form .field { display: block; margin-bottom: 8px; font-weight: 700; }
+.house-form .need { color: #dc2626; }
+.house-form .diseases .need, .house-form .sex .need { width: auto; }
+.house-form .keep { border-color: #b9cbe0; color: #16325c; }
 .house-form input:not([type='radio']), .house-form select {
   display: block; box-sizing: border-box; width: 100%; min-width: 0; height: 46px; margin-top: 2px; padding: 0 12px;
   border: 1px solid #b9cbe0; border-radius: 10px; background: #fff; color: inherit; font: inherit; font-size: 16px; /* 16px: phones do not zoom in */
@@ -122,6 +125,14 @@ select:focus-visible { outline: 3px solid #0b63c5; outline-offset: 2px; }
     translate: none; zoom: 1; border-radius: 0;
   }
 }
+
+/* The page's own question, in the middle of the screen. */
+.confirm-box { width: min(320px, calc(100% - 32px)); box-sizing: border-box; padding: 20px; border: 0; border-radius: 20px; box-shadow: 0 4px 30px #0006; color: #16325c; text-align: center; }
+.confirm-box::backdrop { background: #0006; }
+.confirm-box p { margin: 0 0 14px; font-size: 17px; font-weight: 700; }
+.confirm-box button { display: block; width: 100%; min-height: 46px; margin-top: 8px; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; }
+.confirm-box .stay { border: 0; background: #1769c2; color: #fff; }
+.confirm-box .go { border: 1px solid #b91c1c; background: #fff; color: #b91c1c; }
 
 .badge { display: inline-block; margin: 0 0 8px; padding: 1px 10px; border-radius: 99px; background: #fef3c7; color: #92400e; font-size: 13px; font-weight: 700; }
 button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-offset: 2px; }

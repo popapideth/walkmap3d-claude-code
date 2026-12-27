@@ -4,7 +4,7 @@ import { DataError } from '../data/errors.ts';
 import type { Backend, Household, SaveInput } from '../data/types.ts';
 import type { MapData } from '../map/types.ts';
 import { houseAnchors } from './anchors.ts';
-import { StubNode, stubDocument } from './dom-stub.ts';
+import { seen, StubNode, stubDocument } from './dom-stub.ts';
 import { createHouseForm } from './house-form.ts';
 import { createHouseWindow } from './house-window.ts';
 
@@ -56,18 +56,12 @@ function backend(over: Partial<Backend> = {}) {
   return { source, sent };
 }
 
-let asked: string[] = [];
-let answer = false;
 beforeEach(() => {
-  asked = [];
-  answer = false;
+  seen.scrolled.length = 0;
+  seen.focused.length = 0;
   vi.stubGlobal('document', stubDocument);
   vi.stubGlobal('window', { setTimeout: () => 0 });
   vi.stubGlobal('addEventListener', () => {});
-  vi.stubGlobal('confirm', (text: string) => {
-    asked.push(text);
-    return answer;
-  });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -185,6 +179,71 @@ describe('the form', () => {
     expect(b.sent[0]).toMatchObject({ members: [], removed: [{ id: 'm1', reason: 'moved' }] });
   });
 
+  it('takes a member out from the same button that asked, without a choice among the reasons', async () => {
+    const f = await form(backend().source);
+    f.page.press('นำออก');
+    expect(f.page.textContent).not.toContain('ไม่นำออก');
+    f.page.press('ยกเลิก');
+    expect(f.page.textContent).not.toContain('นำออกเพราะอะไร');
+    expect(f.events.cancelled).toBe(0);
+  });
+
+  it('says ไม่มี for disease until one is chosen, and can clear them all', async () => {
+    const f = await form(backend().source);
+    const pressed = (text: string) => f.page.button(text)!.getAttribute('aria-pressed');
+    expect(pressed('ไม่มี')).toBe('true');
+    f.page.press('เบาหวาน');
+    f.page.enter('otherDisease', 'โรคสมมติ');
+    expect(pressed('ไม่มี')).toBe('false');
+    f.page.press('ไม่มี');
+    expect([pressed('ไม่มี'), pressed('เบาหวาน'), f.page.fields('otherDisease')[0].value]).toEqual(['true', 'false', '']);
+    expect(f.made.dirty()).toBe(false);
+    expect(f.page.fields('disability')[0].placeholder).toBe('ไม่มี');
+  });
+
+  it('marks what must be filled in, until it is', async () => {
+    const f = await form(backend().source, bare, empty());
+    const marks = () => f.page.shown().filter((n) => n.className === 'need').length;
+    expect(marks()).toBe(3); // the type of house, the name, the sex
+    f.page.enter('name', 'สมมติ');
+    expect(marks()).toBe(2);
+    f.page.shown().find((n) => n.textContent === 'ชาย')!.children[0].fire('change');
+    const type = f.page.fields('houseType')[0];
+    type.value = 'บ้านเดี่ยว';
+    type.fire('change');
+    expect(marks()).toBe(0);
+  });
+
+  it('goes to the first field that is wrong', async () => {
+    const f = await form(backend().source);
+    f.page.press('เพิ่มสมาชิก');
+    f.page.enter('age', '5', 1);
+    f.page.press('บันทึก');
+    await wait();
+    expect(seen.focused.at(-1)).toBe(f.page.fields('name')[1]);
+    expect(seen.scrolled.at(-1)!.textContent).toBe('ใส่ชื่อ-นามสกุล');
+  });
+
+  it('brings a new card, and the question about a used number, into view', async () => {
+    const b = backend({ checkHouseNo: async () => ({ used: true, can_share: false }) });
+    const f = await form(b.source, bare, empty());
+    f.page.press('เพิ่มสมาชิก');
+    expect(seen.scrolled.at(-1)!.textContent).toContain('คนที่ 2');
+    f.page.enter('newNo', '5');
+    const type = f.page.fields('houseType')[0];
+    type.value = 'บ้านเดี่ยว';
+    type.fire('change');
+    f.page.press('บันทึก');
+    await wait();
+    expect(seen.scrolled.at(-1)!.textContent).toContain('เลขนี้มีบ้านอื่นใช้แล้ว');
+  });
+
+  it('shows the words that ask for a type of house, but they cannot be picked', async () => {
+    const f = await form(backend().source);
+    const first = f.page.fields('houseType')[0].children[0];
+    expect([first.textContent, first.disabled]).toEqual(['เลือกประเภทบ้าน', true]);
+  });
+
   it('adds a member with diseases', async () => {
     const b = backend();
     const f = await form(b.source);
@@ -260,17 +319,34 @@ describe('the window while editing', () => {
     expect(root.fields('name')[0].value).toBe('สมมติ สอง');
   });
 
-  it('canLeave is true when nothing was typed, and asks when something was', async () => {
+  it('leaves at once when nothing was typed', async () => {
     const { root, w } = await editing();
-    expect(w.canLeave()).toBe(true);
-    expect(asked).toEqual([]);
+    let went = 0;
+    w.leave(() => went++);
+    expect(went).toBe(1);
+    expect(root.button('ทิ้ง')).toBeUndefined();
+  });
+
+  it('asks in a box of its own before dropping what was typed', async () => {
+    const { root, w } = await editing();
     root.enter('name', 'สมมติ สอง');
-    expect(w.canLeave()).toBe(false);
-    expect(asked).toEqual(['ยังไม่ได้บันทึก ทิ้งสิ่งที่กรอกไหม']);
+    let went = 0;
+    w.leave(() => went++);
+    expect(root.textContent).toContain('ยังไม่ได้บันทึก ทิ้งสิ่งที่กรอกไหม');
+    root.press('กรอกต่อ');
+    expect([went, w.editing(), root.button('กรอกต่อ')]).toEqual([0, true, undefined]);
+    expect(root.fields('name')[0].value).toBe('สมมติ สอง');
+    w.leave(() => went++);
+    root.press('ทิ้ง');
+    expect([went, w.editing()]).toEqual([1, false]);
+  });
+
+  it('asks the same way from the cancel button', async () => {
+    const { root, w } = await editing();
+    root.enter('name', 'สมมติ สอง');
     root.press('ยกเลิก');
     expect(w.editing()).toBe(true);
-    answer = true;
-    root.press('ยกเลิก');
+    root.press('ทิ้ง');
     expect(w.editing()).toBe(false);
   });
 

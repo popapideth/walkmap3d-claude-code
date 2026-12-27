@@ -20,6 +20,12 @@ export function createHouseForm(
   let types: string[] = [];
   /** The card that is being asked why it leaves. */
   let leaving: DraftMember | null = null;
+  /** The fields of the last drawing, by "card:field", to go back to the wrong one. */
+  const controls = new Map<string, HTMLElement>();
+  /** The first thing wrong in the last drawing, top to bottom. */
+  let wrong: HTMLElement | null = null;
+  /** The card just added. */
+  let added: HTMLElement | null = null;
   /** Set while the user is choosing what to do about a number that is already used. */
   let share = false;
 
@@ -44,13 +50,26 @@ export function createHouseForm(
     });
     return node;
   };
-  const field = (label: string, control: HTMLElement, className = 'field') => {
-    const node = el('label', className, label);
-    node.append(control);
+  const field = (label: string, control: HTMLElement, mark?: HTMLElement) => {
+    const node = el('label', 'field', label);
+    node.append(...(mark ? [mark] : []), control);
     return node;
   };
+  /** The red star on what must be filled in; it goes once it is. */
+  const need = (filled: boolean) => {
+    const mark = el('span', 'need', ' *');
+    mark.setAttribute('aria-hidden', 'true');
+    mark.hidden = filled;
+    return mark;
+  };
   const problem = (member: number, ...fields: Problem['field'][]) =>
-    problems.filter((p) => p.member === member && fields.includes(p.field)).map((p) => el('p', 'problem', p.text));
+    problems
+      .filter((p) => p.member === member && fields.includes(p.field))
+      .map((p) => {
+        const node = el('p', 'problem', p.text);
+        wrong ??= node;
+        return node;
+      });
 
   // ---- parts that stay through every redraw
   const say = el('p', 'say');
@@ -78,6 +97,7 @@ export function createHouseForm(
       ...['', ...values].map((value) => {
         const option = el('option', '', value || 'เลือกประเภทบ้าน');
         option.value = value;
+        option.disabled = !value; // words that ask, not a choice
         return option;
       }),
     );
@@ -85,13 +105,14 @@ export function createHouseForm(
   }
 
   let typeBox: HTMLSelectElement | null = null;
-  function typeSelect() {
+  function typeSelect(mark?: HTMLElement) {
     const select = el('select');
     select.name = 'houseType';
     typeBox = select;
     fillTypes(select);
     select.addEventListener('change', () => {
       draft.houseType = select.value;
+      if (mark) mark.hidden = !!draft.houseType;
       forgetChoice();
     });
     return select;
@@ -103,6 +124,11 @@ export function createHouseForm(
     const head = el('div', 'card-head');
     head.append(el('strong', '', `คนที่ ${n}`));
     node.append(head);
+    const at = <T extends HTMLElement>(name: string, control: T) => {
+      control.setAttribute('aria-required', String(name === 'name' || name === 'sex'));
+      controls.set(`${n}:${name}`, control);
+      return control;
+    };
 
     if (m.removed) {
       node.append(
@@ -116,14 +142,20 @@ export function createHouseForm(
       return node;
     }
     head.append(
-      button('take-out', 'นำออก', () => {
-        // a card that was never saved just goes
-        if (m.id === null) draft.members.splice(i, 1);
-        else leaving = m;
-        problems = [];
-        forgetChoice();
-        draw();
-      }),
+      // the same button takes the question back
+      leaving === m
+        ? button('keep', 'ยกเลิก', () => {
+            leaving = null;
+            draw();
+          })
+        : button('take-out', 'นำออก', () => {
+            // a card that was never saved just goes
+            if (m.id === null) draft.members.splice(i, 1);
+            else leaving = m;
+            problems = [];
+            forgetChoice();
+            draw();
+          }),
     );
     if (leaving === m) {
       const ask = el('div', 'why');
@@ -136,24 +168,23 @@ export function createHouseForm(
             draw();
           }),
         );
-      ask.append(
-        button('reason', 'ไม่นำออก', () => {
-          leaving = null;
-          draw();
-        }),
-      );
       node.append(ask);
     }
 
     const sex = el('div', 'sex');
-    sex.append(el('span', '', 'เพศ'));
+    const sexMark = need(m.sex !== null);
+    const sexLabel = el('span', '', 'เพศ');
+    sexLabel.append(sexMark);
+    sex.append(sexLabel);
     for (const [value, words] of [['male', 'ชาย'], ['female', 'หญิง']] as const) {
       const radio = el('input');
       radio.type = 'radio';
       radio.name = `sex-${n}`;
       radio.checked = m.sex === value;
+      if (value === 'male') at('sex', radio);
       radio.addEventListener('change', () => {
         m.sex = value;
+        sexMark.hidden = true;
         forgetChoice();
       });
       const label = el('label', 'pick');
@@ -173,27 +204,52 @@ export function createHouseForm(
     });
     age.inputMode = year.inputMode = 'numeric';
     const ages = el('div', 'ages');
-    ages.append(field('อายุ', age), el('span', 'or', 'หรือ'), field('ปีเกิด พ.ศ.', year));
+    ages.append(field('อายุ', at('age', age)), el('span', 'or', 'หรือ'), field('ปีเกิด พ.ศ.', at('birth_year', year)));
 
     const diseases = el('div', 'diseases');
     diseases.append(el('span', '', 'โรคประจำตัว'));
+    const chips = new Map<string, HTMLElement>();
+    /** "ไม่มี" is pressed whenever nothing else is. */
+    const press = () => {
+      none.setAttribute('aria-pressed', String(!m.diseases.length && !m.otherDisease.trim()));
+      for (const [disease, chip] of chips) chip.setAttribute('aria-pressed', String(m.diseases.includes(disease)));
+    };
+    const none = button('chip', 'ไม่มี', () => {
+      m.diseases = [];
+      m.otherDisease = other.value = '';
+      press();
+      forgetChoice();
+    });
+    diseases.append(none);
     for (const disease of COMMON_DISEASES) {
       const chip = button('chip', disease, () => {
         const on = !m.diseases.includes(disease);
         m.diseases = on ? [...m.diseases, disease] : m.diseases.filter((d) => d !== disease);
-        chip.setAttribute('aria-pressed', String(on));
+        press();
         forgetChoice();
       });
-      chip.setAttribute('aria-pressed', String(m.diseases.includes(disease)));
+      chips.set(disease, chip);
       diseases.append(chip);
     }
-    const other = input('otherDisease', m.otherDisease, (value) => (m.otherDisease = value));
+    const other = input('otherDisease', m.otherDisease, (value) => {
+      m.otherDisease = value;
+      press();
+    });
+    press();
     other.placeholder = 'โรคอื่น พิมพ์เอง';
     other.setAttribute('aria-label', 'โรคประจำตัวอื่น');
     diseases.append(other);
 
+    const nameMark = need(m.name.trim() !== '');
+    const name = input('name', m.name, (value) => {
+      m.name = value;
+      nameMark.hidden = value.trim() !== '';
+    });
+    const disability = input('disability', m.disability, (value) => (m.disability = value));
+    disability.placeholder = 'ไม่มี';
+
     node.append(
-      field('ชื่อ-นามสกุล', input('name', m.name, (value) => (m.name = value))),
+      field('ชื่อ-นามสกุล', at('name', name), nameMark),
       ...problem(n, 'name'),
       sex,
       ...problem(n, 'sex'),
@@ -201,33 +257,46 @@ export function createHouseForm(
       ...problem(n, 'age', 'birth_year'),
       diseases,
       ...problem(n, 'disease'),
-      field('ความพิการ', input('disability', m.disability, (value) => (m.disability = value))),
+      field('ความพิการ', disability),
       ...problem(n, 'disability'),
     );
     return node;
   }
 
   function draw() {
+    // a redraw must not throw the user back to the top
+    const scroller = element.parentElement;
+    const top = scroller?.scrollTop ?? 0;
+    controls.clear();
+    wrong = null;
     const parts: HTMLElement[] = [];
     if (opened.shared_house_ids.length > 1) parts.push(el('p', 'note', 'บ้านที่ใช้ข้อมูลเดียวกันจะเปลี่ยนตาม'));
     if (source.fake) parts.push(el('p', 'badge', 'ข้อมูลสมมติ'));
     if (opened.house_no === null) {
       const no = input('newNo', draft.newNo, (value) => (draft.newNo = value));
       no.placeholder = 'เว้นว่างได้ เช่น 99/1';
+      controls.set('0:house_no', no);
       parts.push(field('บ้านเลขที่', no), ...problem(0, 'house_no'));
     }
-    parts.push(field('ประเภทบ้าน', typeSelect()), typeNote, ...problem(0, 'house_type'));
-    parts.push(...draft.members.map(card));
+    const typeMark = opened.household_id === null ? need(!!draft.houseType) : undefined;
+    const type = typeSelect(typeMark);
+    controls.set('0:house_type', type);
+    parts.push(field('ประเภทบ้าน', type, typeMark), typeNote, ...problem(0, 'house_type'));
+    const cards = draft.members.map(card);
+    parts.push(...cards);
     parts.push(
       button('add', '＋ เพิ่มสมาชิก', () => {
         draft.members.push(blankMember());
         forgetChoice();
         draw();
+        added?.scrollIntoView({ block: 'nearest' });
       }),
       ...problem(0, 'members'),
     );
+    added = cards.at(-1) ?? null;
     body.replaceChildren(...parts, say, choice);
     element.replaceChildren(body, foot);
+    if (scroller) scroller.scrollTop = top;
   }
 
   function waiting(yes: boolean) {
@@ -260,6 +329,7 @@ export function createHouseForm(
       confirmChoice,
     );
     choice.hidden = false;
+    choice.scrollIntoView({ block: 'center' });
   }
 
   /** `chosen`: the user has said what to do about a used number. */
@@ -273,7 +343,11 @@ export function createHouseForm(
     draw();
     if (problems.length) {
       say.textContent = 'ยังกรอกไม่ครบหรือไม่ถูกต้อง ดูข้อความสีแดง';
-      return waiting(false);
+      waiting(false); // a locked field cannot take the cursor
+      const [first] = problems;
+      controls.get(`${first.member}:${first.field}`)?.focus({ preventScroll: true });
+      wrong?.scrollIntoView({ block: 'center' });
+      return;
     }
     const input = toSave(opened, draft, chosen ? share : null);
     const askAboutNumber = async () => {
@@ -309,6 +383,8 @@ export function createHouseForm(
         say.textContent = saveErrorText(again);
       }
       waiting(false);
+      // why it was not saved, where it can be seen
+      if (choice.hidden) say.scrollIntoView({ block: 'center' });
     }
   }
 

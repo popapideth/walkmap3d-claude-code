@@ -17,8 +17,8 @@ export function mountAccount(
     loggedIn(name: string): void;
     /** True: something is being kept for this user, so ask them to log in again. */
     loggedOut(how: LoggedOut, name: string): boolean | void;
-    /** False: the user would rather stay. */
-    mayLogOut(): boolean;
+    /** Calls `go` unless the user would rather stay. */
+    mayLogOut(go: () => void): void;
   },
 ) {
   const button = el('button', 'account', 'เข้าสู่ระบบ');
@@ -146,13 +146,14 @@ export function mountAccount(
   });
   button.addEventListener('click', () => {
     if (!profile) return ask();
-    if (!on.mayLogOut()) return;
-    leaving = true;
-    const done = () => {
-      signedOut();
-      leaving = false;
-    };
-    source.signOut().then(done, done);
+    on.mayLogOut(() => {
+      leaving = true;
+      const done = () => {
+        signedOut();
+        leaving = false;
+      };
+      source.signOut().then(done, done);
+    });
   });
   source.onSignedOut(signedOut);
   source.profile().then((p) => {

@@ -95,6 +95,11 @@ export function mountSummary(root: HTMLElement, source: DataSource, onOpen: () =
   });
 
   return {
+    /** Open it, once what was in its place has gone. */
+    show() {
+      state.ask(true);
+      draw();
+    },
     /** The data changed. */
     refresh() {
       count();

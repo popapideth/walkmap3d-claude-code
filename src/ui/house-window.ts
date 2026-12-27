@@ -4,6 +4,7 @@ import type { Backend, Household, Member } from '../data/types.ts';
 import type { MapData } from '../map/types.ts';
 import { houseAnchors, type Anchor } from './anchors.ts';
 import { LEGEND } from './chrome.ts';
+import { createConfirm } from './confirm.ts';
 import { windowScale } from './scale.ts';
 import { CARD, cardLeft } from './search-box.ts';
 import { el, latest } from './dom.ts';
@@ -65,6 +66,7 @@ export function createHouseWindow(
   /** The form that is open in place of the view. */
   let form: ReturnType<typeof createHouseForm> | null = null;
   const toast = createToast(root);
+  const popup = createConfirm(root);
 
   const button = (className: string, text: string, run: () => void) => {
     const b = el('button', className, text);
@@ -79,6 +81,7 @@ export function createHouseWindow(
   };
 
   const close = () => {
+    popup.close(); // the question is out of date
     current = null;
     form = null;
     panel.classList.remove('editing');
@@ -90,11 +93,16 @@ export function createHouseWindow(
     onClose();
   };
 
-  /** True when nothing typed would be lost, or the user says it may be. */
-  const canLeave = () => !form?.dirty() || confirm('ยังไม่ได้บันทึก ทิ้งสิ่งที่กรอกไหม');
-  const leave = () => {
-    if (canLeave()) dismiss();
+  /** Runs `go` at once when nothing typed would be lost, otherwise only if the user says it may be. */
+  const leaveThen = (go: () => void) => {
+    if (!form?.dirty()) return go();
+    popup.ask('ยังไม่ได้บันทึก ทิ้งสิ่งที่กรอกไหม', 'ทิ้ง', 'กรอกต่อ', () => {
+      form = null;
+      panel.classList.remove('editing');
+      go();
+    });
   };
+  const leave = () => leaveThen(dismiss);
 
   const head = (house: Anchor, title: string) => {
     const x = button('close', '✕', leave);
@@ -118,11 +126,12 @@ export function createHouseWindow(
         panel.scrollTop = 0;
       },
       cancel() {
-        if (!canLeave()) return;
-        form = null;
-        panel.classList.remove('editing');
-        show(data);
-        load(house.id); // somebody may have saved meanwhile
+        leaveThen(() => {
+          form = null;
+          panel.classList.remove('editing');
+          show(data);
+          load(house.id); // somebody may have saved meanwhile
+        });
       },
     });
     form = made;
@@ -188,13 +197,15 @@ export function createHouseWindow(
   const wait = (house: Anchor) => panel.replaceChildren(head(house, titleOf(house)), el('p', 'body', 'กำลังโหลด...'));
 
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && current) leave();
+    if (e.key !== 'Escape' || !current) return;
+    e.preventDefault(); // or the same press would close the question it opens
+    leave();
   });
 
   return {
     open(id: string) {
       const house = anchors.get(id);
-      // what is being typed stays; whoever opens another house asks canLeave() first
+      // what is being typed stays; whoever opens another house asks through leave() first
       if (!house || (form && current?.id === id)) return;
       form = null;
       panel.classList.remove('editing');
@@ -207,7 +218,7 @@ export function createHouseWindow(
     close,
     editing: () => form !== null,
     dirty: () => form?.dirty() ?? false,
-    canLeave,
+    leave: leaveThen,
     /** A number was given: the house is named by it from now on. */
     setNumber(id: string, no: string) {
       const house = anchors.get(id);
