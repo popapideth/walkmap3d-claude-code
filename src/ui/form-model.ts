@@ -29,8 +29,12 @@ export function blankMember(): DraftMember {
 }
 
 const split = (text: string) => text.split(',').map((s) => s.trim()).filter(Boolean);
-/** Typed text as it is stored: no control characters, no outer spaces. */
-const clean = (text: string) => text.replace(/[\t\r\n]+/g, ' ').replace(/[\u0000-\u001f\u007f]/g, '').trim();
+/** Typed text as it is stored: no control or invisible characters, no half emoji (the database cannot read one), no outer spaces. */
+const clean = (text: string) =>
+  text
+    .replace(/[\t\r\n\u00a0]+/g, ' ')
+    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2060\ufeff]|[\ud800-\udfff]/gu, '')
+    .trim();
 const digits = (text: string) => text.trim().replace(/[๐-๙]/g, (d) => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(d)));
 /** "ไม่มี" means there is none, as the import of the old file read it (PLAN.md 5.5). */
 const some = (text: string) => (text === 'ไม่มี' ? '' : text);
@@ -98,7 +102,7 @@ export function check(h: Household, d: Draft, thisYearBE: number): Problem[] {
   const people = counted(d).filter((m) => !m.removed).length;
   if (people > 30) add(0, 'members', 'ใส่สมาชิกได้ไม่เกิน 30 คน');
   const no = h.house_no === null ? normalizeNo(d.newNo) : null;
-  if (no === undefined || (no !== null && !/^\d{1,4}(\/\d{1,4})?$/.test(no))) add(0, 'house_no', 'บ้านเลขที่ไม่ถูกต้อง เช่น 99 หรือ 99/1');
+  if (no === undefined || (no !== null && !/^[1-9]\d{0,3}(\/[1-9]\d{0,3})?$/.test(no))) add(0, 'house_no', 'บ้านเลขที่ไม่ถูกต้อง เช่น 99 หรือ 99/1');
   if (h.household_id === null) {
     if (!people && no === null) add(0, 'members', 'ใส่สมาชิกอย่างน้อย 1 คน หรือใส่บ้านเลขที่');
     else if (!d.houseType.trim()) add(0, 'house_type', 'เลือกประเภทบ้าน');

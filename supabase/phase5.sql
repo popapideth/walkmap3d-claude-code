@@ -123,13 +123,13 @@ $$
 declare
   uid uuid := app.require_active();
   house public.houses;
-  no text := btrim(coalesce(p_no, ''), E' \t\r\n');
+  no text := btrim(coalesce(p_no, ''), E' \t\r\n\u00a0\u200b\u200c\u200d\u200e\u200f\u2060\ufeff');
 begin
   select * into house from public.houses h where h.id = p_house_id;
   if not found then
     raise exception 'house_not_found' using errcode = '22023';
   end if;
-  if no !~ '^[0-9]{1,4}(/[0-9]{1,4})?$' then
+  if no !~ '^[1-9][0-9]{0,3}(/[1-9][0-9]{0,3})?$' then
     raise exception 'invalid:house_no:0' using errcode = '22023';
   end if;
   return app.number_use(house.id, house.household_id, no, p_has_members);
@@ -144,7 +144,7 @@ language plpgsql security definer set search_path = '' as
 $$
 declare
   uid uuid := app.require_active();
-  blank constant text := E' \t\r\n';
+  blank constant text := E' \t\r\n\u00a0\u200b\u200c\u200d\u200e\u200f\u2060\ufeff'; -- รวมช่องว่างที่มองไม่เห็น
   uuid_form constant text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
   this_year integer := extract(year from app.today())::integer;
   house public.houses;
@@ -153,7 +153,7 @@ declare
   item jsonb;
   n integer := 0;
   v_map text;
-  v_type text := btrim(coalesce(p_house_type, ''), blank);
+  v_type text := btrim(coalesce(p_house_type, ''), E' \t\r\n'); -- ต้องตรงกับค่าที่เก็บไว้ จึงไม่ตัดมากกว่านี้
   v_no text := nullif(btrim(coalesce(p_new_no, ''), blank), '');
   v_name text;
   v_disease text;
@@ -177,7 +177,7 @@ begin
   if char_length(v_type) > 50 then
     raise exception 'invalid:house_type:0' using errcode = '22023';
   end if;
-  if v_no !~ '^[0-9]{1,4}(/[0-9]{1,4})?$' then
+  if v_no !~ '^[1-9][0-9]{0,3}(/[1-9][0-9]{0,3})?$' then
     raise exception 'invalid:house_no:0' using errcode = '22023';
   end if;
   if jsonb_typeof(p_members) is distinct from 'array' or jsonb_typeof(p_removed) is distinct from 'array' then
@@ -203,7 +203,7 @@ begin
     if jsonb_typeof(item -> 'age_changed') is distinct from 'boolean' then
       raise exception 'invalid:age:%', n using errcode = '22023';
     end if;
-    if (item ->> 'age_changed')::boolean then
+    if (item ->> 'age_changed')::boolean or item ->> 'id' is null then
       if coalesce(jsonb_typeof(item -> 'birth_year'), 'null') <> 'null' then
         if jsonb_typeof(item -> 'birth_year') <> 'number' or (item ->> 'birth_year') !~ '^[0-9]{4}$' then
           raise exception 'invalid:birth_year:%', n using errcode = '22023';
@@ -240,12 +240,14 @@ begin
     end if;
   end loop;
 
-  -- ล็อกบ้านหลังนี้และหลังที่เลขเดียวกันในแผนที่ เรียงตาม id แล้วจึงล็อกครัวเรือน
+  -- ล็อกบ้านหลังนี้ หลังที่เลขเดียวกันในแผนที่ และหลังที่ใช้เลขที่กำลังใส่ เรียงตาม id แล้วจึงล็อกครัวเรือน
   select h.map_no into v_map from public.houses h where h.id = p_house_id;
   if not found then
     raise exception 'house_not_found' using errcode = '22023';
   end if;
-  perform 1 from public.houses h where h.id = p_house_id or h.map_no = v_map order by h.id for update;
+  perform 1 from public.houses h
+  where h.id = p_house_id or h.map_no = v_map or h.map_no = v_no or h.added_no = v_no
+  order by h.id for update;
   select * into house from public.houses h where h.id = p_house_id;
   select * into home from public.households h where h.id = house.household_id for update;
   if p_version is distinct from home.version then
@@ -266,6 +268,12 @@ begin
 
   if home.id is null and jsonb_array_length(p_members) = 0 and v_no is null then
     raise exception 'nothing_to_save' using errcode = '22023';
+  end if;
+
+  -- รับแค่ประเภทที่มีในข้อมูลแล้ว (รายการเดียวกับ house_types)
+  if v_type <> '' and v_type is distinct from home.house_type
+     and not exists (select 1 from public.households hh where hh.house_type = v_type) then
+    raise exception 'invalid:house_type:0' using errcode = '22023';
   end if;
 
   if v_no is not null then
@@ -325,7 +333,7 @@ begin
     -- "ไม่มี" คือไม่มี เหมือนตอนนำเข้าจาก Excel
     v_disease := nullif(nullif(btrim(coalesce(item ->> 'chronic_disease', ''), blank), ''), 'ไม่มี');
     v_disability := nullif(nullif(btrim(coalesce(item ->> 'disability', ''), blank), ''), 'ไม่มี');
-    v_changed := (item ->> 'age_changed')::boolean;
+    v_changed := (item ->> 'age_changed')::boolean or v_id is null; -- คนใหม่ไม่มีอายุเดิมให้เก็บ
     v_birth := case when v_changed then (item ->> 'birth_year')::integer end;
     v_age := case when v_changed and v_birth is null then (item ->> 'age')::integer end;
     if v_id is null then
@@ -352,6 +360,8 @@ begin
     highest := greatest(coalesce(highest, 0), target.version);
     update public.houses h set household_id = target.id where h.id = house.id;
     update public.households hh set house_no = null where hh.id = home.id;
+    -- คนที่ถูกนำออกแล้วตามบ้านไปด้วย จะได้ไม่ค้างอยู่กับครัวเรือนที่ไม่มีบ้าน
+    update public.members m set household_id = target.id where m.household_id = home.id;
   else
     target := home;
     if share then
@@ -360,6 +370,7 @@ begin
       where h.id <> house.id
         and (h.household_id = any(others) or (h.household_id is null and (h.map_no = v_no or h.added_no = v_no)));
       update public.households hh set house_no = null where hh.id = any(others);
+      update public.members m set household_id = home.id where m.household_id = any(others); -- เหลือแต่คนที่ถูกนำออกแล้ว
       select greatest(coalesce(max(hh.version), 0), highest) into highest
       from public.households hh where hh.id = any(others);
       if cardinality(others) > 0 then
@@ -385,10 +396,11 @@ begin
   return app.household_json(house.id);
 exception when others then
   -- ข้อความของฐานข้อมูลเองอาจมีค่าที่กรอก จึงปล่อยออกไปเฉพาะข้อความที่เราเขียน
+  -- นอกนั้นบอกแค่รหัสชนิดของข้อผิดพลาด ซึ่งไม่มีข้อมูลคน
   if sqlerrm ~ '^(version_conflict|members_mismatch|invalid:[a-z_]+:[0-9]+|number_locked|number_taken|cannot_share|nothing_to_save|house_not_found)$' then
     raise;
   end if;
-  raise exception 'save_failed';
+  raise exception 'save_failed' using detail = sqlstate;
 end
 $$;
 

@@ -197,7 +197,10 @@ describe('save_household', () => {
 
   it('turns an unexpected database error into save_failed', async () => {
     await t.db.exec(`alter table public.members add constraint no_one check (full_name <> 'สมมติ ลับ')`);
-    await expect(save({ house: 'h005', members: [added('สมมติ ลับ')] })).rejects.toMatchObject({ message: 'save_failed' });
+    await expect(save({ house: 'h005', members: [added('สมมติ ลับ')] })).rejects.toMatchObject({
+      message: 'save_failed',
+      detail: '23514', // the kind of error only
+    });
     expect(await count('households')).toBe(2);
   });
 
@@ -283,6 +286,59 @@ describe('save_household', () => {
       message: 'cannot_share',
     });
     expect(await count('members')).toBe(3);
+  });
+
+  it('locks the houses that already use the number', async () => {
+    // a row lock leaves the locking transaction in xmax
+    const locked = async () => (await rows(`select id from public.houses where xmax <> '0' order by id`)).map((r) => r.id);
+    expect(await locked()).toEqual([]);
+    await save({ house: 'h004', no: '2', share: false, members: [added('สมมติ')] });
+    expect(await locked()).toEqual(expect.arrayContaining(['h002', 'h003']));
+  });
+
+  it('people taken out earlier follow when their house joins another household', async () => {
+    const lost = () =>
+      rows(`select 1 from public.members m where not exists (select 1 from public.houses h where h.household_id = m.household_id)`);
+    // the number's household is emptied, then moves into this one
+    const one = await open('h001');
+    await again(one, { members: [], removed: one.members.map((m: any) => ({ id: m.id, reason: 'moved' })) });
+    const joined = await save({ house: 'h004', no: '1', share: true, members: [added('สมมติ ใหม่')] });
+    expect(joined.members.map((m: any) => m.full_name)).toEqual(['สมมติ ใหม่']);
+    expect(await lost()).toEqual([]);
+    // this house's own household is emptied by the save that joins the other
+    const own = await save({ house: 'h006', members: [added('สมมติ ย้าย')] });
+    const out = await again(own, { members: [], removed: [{ id: own.members[0].id, reason: 'moved' }], no: '2', share: true });
+    expect(out.members.map((m: any) => m.full_name)).toEqual(['สมมติ ค']);
+    expect(await lost()).toEqual([]);
+  });
+
+  it('keeps and checks the age of a new member whatever age_changed says', async () => {
+    const out = await save({ house: 'h005', members: [added('สมมติ', { age_changed: false, age: 45 })] });
+    expect(out.members[0].age).toBe(45);
+    await expect(save({ house: 'h004', members: [added('สมมติ', { age_changed: false, age: 'abc' })] })).rejects.toMatchObject({
+      message: 'invalid:age:1',
+    });
+  });
+
+  it('refuses a number with a leading zero', async () => {
+    for (const no of ['012', '0', '0/0', '12/01']) {
+      await expect(save({ house: 'h004', no }), no).rejects.toMatchObject({ message: 'invalid:house_no:0' });
+      await expect(checkNo('h004', no, false), no).rejects.toMatchObject({ message: 'invalid:house_no:0' });
+    }
+    expect((await save({ house: 'h004', no: '100/10' })).house_no).toBe('100/10');
+  });
+
+  it('a name of characters nobody can see is no name', async () => {
+    for (const full_name of ['\u00a0', '\u200b', ' \u200d\ufeff '])
+      await expect(save({ house: 'h005', members: [added(full_name)] })).rejects.toMatchObject({ message: 'invalid:name:1' });
+    const out = await save({ house: 'h005', members: [added('\u200bสมมติ ก\u00a0')] });
+    expect(out.members[0].full_name).toBe('สมมติ ก');
+  });
+
+  it('takes only a house type that is already in the data', async () => {
+    await expect(save({ house: 'h005', type: 'สมมติ', members: [added('สมมติ')] })).rejects.toMatchObject({ message: 'invalid:house_type:0' });
+    await expect(again(await open('h001'), { type: 'สมมติ' })).rejects.toMatchObject({ message: 'invalid:house_type:0' });
+    expect((await again(await open('h001'), { type: 'ห้องแถว' })).house_type).toBe('ห้องแถว');
   });
 
   it('writes one change_log row with the old and new data', async () => {

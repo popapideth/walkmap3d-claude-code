@@ -90,6 +90,17 @@ describe('draftFrom and toSave', () => {
     expect(toSave(h, d, null).members[0].full_name).toBe('สมมติ สอง');
   });
 
+  it('sends no invisible characters and no half emoji', () => {
+    const h = home();
+    const d = draftFrom(h);
+    d.members[0].name = '\u200bสมมติ\u00a0สอง\ufeff \ud83d';
+    d.members[0].otherDisease = '\u200b';
+    d.members[0].disability = 'ก😀';
+    expect(toSave(h, d, null).members[0]).toMatchObject({ full_name: 'สมมติ สอง', chronic_disease: null, disability: 'ก😀' });
+    d.members[0].name = '\u200b';
+    expect(check(h, d, BE).map((p) => p.field)).toEqual(['name']);
+  });
+
   it('removing an existing member puts them in removed, not members', () => {
     const h = home({ members: [member(), member({ id: 'm2' })] });
     const d = draftFrom(h);
@@ -152,6 +163,10 @@ describe('check', () => {
     expect(fields(empty, d)).toEqual([[0, 'members']]);
     d.newNo = 'ก';
     expect(fields(empty, d)).toEqual([[0, 'house_no']]);
+    for (const no of ['012', '๐', '12/01']) {
+      d.newNo = no;
+      expect(fields(empty, d), no).toEqual([[0, 'house_no']]);
+    }
     d.newNo = '5';
     expect(fields(empty, d)).toEqual([]);
     d.houseType = '';

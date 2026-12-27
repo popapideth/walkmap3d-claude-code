@@ -147,7 +147,7 @@ export function mockSource(map: MapData, who: () => string = () => 'ผู้ใ
     }
     const join = share ? use!.others.find((id) => homes.get(id)!.members.length > 0) : undefined;
     const type = input.house_type.trim();
-    if (!own && !join && !type) throw refuse('invalid:house_type:0');
+    if (type ? !HOUSE_TYPES.includes(type) : !own && !join) throw refuse('invalid:house_type:0');
 
     // Nothing is refused from here on.
     const thisYear = new Date().getFullYear();
