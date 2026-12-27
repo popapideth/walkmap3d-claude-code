@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "write-excel-file": "^4.1.23"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
@@ -23,7 +24,6 @@
     "read-excel-file": "^9.3.32",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2",
-    "write-excel-file": "^4.1.23"
+    "vitest": "^5.1.2"
   }
 }

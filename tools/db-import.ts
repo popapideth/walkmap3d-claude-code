@@ -6,21 +6,12 @@
  */
 import { parseArgs } from 'node:util';
 import readExcelFile from 'read-excel-file/node';
+import { COLUMNS } from '../src/data/columns.ts';
 import { normalizeNo } from '../src/map/validate.ts';
 import { adminClient, mapHouses, run, UserError } from './db-lib.ts';
 
 export const AGE_AS_OF = '2026-11-18';
 const EXPECTED = { households: 188, people: 473 };
-const COLUMNS = {
-  no: 'บ้านเลขที่',
-  type: 'ประเภทบ้าน',
-  seq: 'สมาชิกคนที่',
-  name: 'ชื่อ-นามสกุล',
-  age: 'อายุ',
-  sex: 'เพศ',
-  disease: 'โรคประจำตัว',
-  disability: 'สถานะความพิการ',
-} as const;
 type Column = keyof typeof COLUMNS;
 
 export type Cell = string | number | boolean | Date | null;

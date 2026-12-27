@@ -127,6 +127,17 @@ select:focus-visible { outline: 3px solid #0b63c5; outline-offset: 2px; }
   }
 }
 
+/* "ส่งออก Excel", for the admin only (export.ts): the bottom right corner. */
+.export {
+  position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 3;
+  min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #fff; box-shadow: 0 2px 8px #0003;
+  color: #1769c2; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.export[hidden] { display: none; }
+/* a phone's window and search list are at the bottom */
+@media (max-width: 700px), (max-height: 499px) {
+  body:has(.house-window:not([hidden]), .results:not([hidden])) .export { display: none; }
+}
 /* The admin's buttons under a house (admin-panel.ts). */
 .house-window .admin:not(:empty) { margin-top: 12px; border-top: 2px dashed #b9cbe0; padding-top: 8px; }
 .house-window .admin h3 { margin: 0 0 8px; color: #5b7690; font-size: 14px; text-align: center; }

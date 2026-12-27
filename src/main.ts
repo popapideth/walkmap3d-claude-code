@@ -17,10 +17,12 @@ import { screenKind, uiScale } from './ui/scale.ts';
 import { createOffScreen } from './ui/off-screen.ts';
 import { createLayer } from './ui/labels.ts';
 import { createBackend } from './data/backend.ts';
+import { createConfirm } from './ui/confirm.ts';
 import { applyAddedNumbers } from './data/demo.ts';
 import type { Backend } from './data/types.ts';
 import { afterLogin, mountAccount } from './ui/account.ts';
 import { createHouseWindow } from './ui/house-window.ts';
+import { mountExport } from './ui/export.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#map')!;
 
@@ -205,9 +207,13 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend, fro
     login: () => account.ask(),
     fake: source.fake,
   });
+  const exporter = mountExport(document.body, source, createConfirm(document.body));
   const account = mountAccount(document.body, source, {
     mayLogOut: (go) => houseWindow.leave(go),
-    role: (role) => houseWindow.setAdmin(role === 'admin'),
+    role(role) {
+      houseWindow.setAdmin(role === 'admin');
+      exporter.show(role === 'admin');
+    },
     loggedIn(name) {
       if (keptFor !== null) {
         const before = keptFor;
