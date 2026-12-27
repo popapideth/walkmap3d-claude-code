@@ -206,9 +206,10 @@ export function createHouseWindow(
       mine.replaceChildren(
         createAdminPanel(data, info, source, popup, {
           changed(h) {
-            onSaved(h);
+            onSaved(h); // the map follows what was saved, even if the panel is gone
             toast('บันทึกแล้ว', 'good');
-            show(h);
+            // but no names are drawn for a view that has been left, or a login that has ended
+            if (slot === mine) show(h);
           },
           failed(words, stale) {
             toast(words, 'bad');

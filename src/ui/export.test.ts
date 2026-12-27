@@ -40,7 +40,7 @@ describe('the export button', () => {
     let answer: (rows: ExportRow[]) => void = () => {};
     const admin = { exportRows: () => (asked++, new Promise<ExportRow[]>((done) => (answer = done))) } as unknown as Admin;
     const files: string[] = [];
-    const made = mountExport(root as unknown as HTMLElement, admin, createConfirm(root as unknown as HTMLElement), async (_, name) => {
+    const made = mountExport(root as unknown as HTMLElement, admin, createConfirm(root as unknown as HTMLElement), async () => async (_, name) => {
       files.push(name);
     });
     const box = () => root.shown().find((n) => n.tag === 'dialog');
@@ -65,6 +65,7 @@ describe('the export button', () => {
     a.box()!.press('ดาวน์โหลด');
     a.root.press('ส่งออก Excel');
     expect(a.box()).toBeUndefined();
+    await wait(); // the library first, then the rows
     a.give();
     await wait();
     expect(a.asked()).toBe(1);
@@ -72,11 +73,30 @@ describe('the export button', () => {
     expect(a.files[0]).toMatch(/^ข้อมูลครัวเรือน-\d{4}-\d{2}-\d{2}\.xlsx$/);
   });
 
+  it('writes no file when the login ended while the library was being fetched', async () => {
+    const root = new StubNode('body');
+    const files: string[] = [];
+    let loaded = () => {};
+    const admin = { exportRows: async () => [row] } as unknown as Admin;
+    const made = mountExport(root as unknown as HTMLElement, admin, createConfirm(root as unknown as HTMLElement), () =>
+      new Promise((done) => (loaded = () => done(async (_: unknown, name: string) => void files.push(name)))),
+    );
+    made.show(true);
+    root.press('ส่งออก Excel');
+    root.shown().find((n) => n.tag === 'dialog')!.press('ดาวน์โหลด');
+    await wait();
+    made.show(false);
+    loaded();
+    await wait();
+    expect(files).toEqual([]);
+  });
+
   it('writes no file when the login ended on the way, and closes its question', async () => {
     const a = mount();
     a.made.show(true);
     a.root.press('ส่งออก Excel');
     a.box()!.press('ดาวน์โหลด');
+    await wait();
     a.made.show(false);
     a.give();
     await wait();

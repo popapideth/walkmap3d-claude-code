@@ -33,12 +33,12 @@ export function exportSheet(rows: ExportRow[]): SheetData {
 const WIDTHS = [12, 14, 12, 28, 8, 8, 28, 24].map((width) => ({ width }));
 
 /** The library is fetched only when somebody exports. */
-async function download(sheet: SheetData, name: string) {
+async function library() {
   const { default: write } = await import('write-excel-file/browser');
-  await write(sheet, { columns: WIDTHS }).toFile(name);
+  return (sheet: SheetData, name: string) => write(sheet, { columns: WIDTHS }).toFile(name);
 }
 
-export function mountExport(root: HTMLElement, admin: Admin, popup: ReturnType<typeof createConfirm>, save = download) {
+export function mountExport(root: HTMLElement, admin: Admin, popup: ReturnType<typeof createConfirm>, load = library) {
   const button = el('button', 'export', 'ส่งออก Excel');
   button.type = 'button';
   button.hidden = true;
@@ -52,7 +52,9 @@ export function mountExport(root: HTMLElement, admin: Admin, popup: ReturnType<t
     busy = button.disabled = true;
     const mine = login;
     try {
+      const save = await load();
       const rows = await admin.exportRows();
+      // nothing is waited for between this and the file being written
       if (mine !== login) return;
       const d = new Date();
       const two = (n: number) => String(n).padStart(2, '0');

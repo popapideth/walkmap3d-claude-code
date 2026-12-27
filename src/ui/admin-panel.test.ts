@@ -128,6 +128,46 @@ describe('the admin buttons', () => {
     expect(p.root.fields('new_no')[0].value).toBe('012');
   });
 
+  it('do not take a number away for an empty box, and take Thai digits', async () => {
+    const p = await page();
+    await add(p.source, 'h133', '9999');
+    await p.open('h133');
+    await p.press('แก้เลขบ้าน');
+    p.root.enter('new_no', '  ');
+    await p.press('บันทึกเลข');
+    expect(p.calls).not.toContain('changeNumber');
+    expect(p.text()).toContain('ใส่เลขใหม่ก่อน');
+    p.root.enter('new_no', '๙๙๙๘ /๑');
+    await p.press('บันทึกเลข');
+    expect(p.changed.at(-1)!.house_no).toBe('9998/1');
+  });
+
+  it('show nothing when an action is answered after the login ended', async () => {
+    const p = await page();
+    const gone = await takeOut(p.source);
+    await p.open('h001');
+    const real = p.source.restore;
+    let answer = () => {};
+    p.source.restore = async (...a) => {
+      await new Promise<void>((done) => (answer = done));
+      return real(...a);
+    };
+    await p.press('กู้คืน');
+    await p.press('กู้คืน');
+    p.w.setAdmin(false);
+    p.w.close();
+    p.source.household = async () => {
+      throw new DataError('42501', 'not_logged_in', 401);
+    };
+    await p.open('h001');
+    answer();
+    await wait();
+    await wait();
+    expect(p.text()).toContain('กรุณาเข้าสู่ระบบ');
+    expect(p.text()).not.toContain(gone.full_name);
+    expect(p.changed).toHaveLength(1); // the map still follows what was saved
+  });
+
   it('take a number away once confirmed', async () => {
     const p = await page();
     await add(p.source, 'h133', '9999');

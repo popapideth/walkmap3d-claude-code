@@ -1,6 +1,7 @@
 /** The admin's buttons under a house: put a person back, change a number, split a household. */
 import { adminErrorText, DataError } from '../data/errors.ts';
 import type { Admin, AdminHouse, Household, RemoveReason } from '../data/types.ts';
+import { normalizeNo } from '../map/validate.ts';
 import type { createConfirm } from './confirm.ts';
 import { el } from './dom.ts';
 
@@ -104,7 +105,14 @@ export function createAdminPanel(
               );
             box.append(
               label,
-              button('admin-button main', 'บันทึกเลข', () => change(input.value.trim() || null)),
+              button('admin-button main', 'บันทึกเลข', () => {
+                // Thai digits and spaces are read as the volunteers' form reads them
+                const no = normalizeNo(input.value);
+                // an empty box is not "take it away": that has its own button, which asks
+                if (no === null) return void (say.textContent = 'ใส่เลขใหม่ก่อน ถ้าจะลบเลขให้กดปุ่ม "ลบเลขนี้"');
+                if (no === undefined) return void (say.textContent = adminErrorText(new DataError('22023', 'invalid:house_no:0')));
+                change(no);
+              }),
               button('admin-button', 'ลบเลขนี้', () =>
                 popup.ask(`ลบบ้านเลขที่ ${info.added_no} ออกจากบ้านหลังนี้ใช่ไหม`, 'ลบเลข', 'ไม่ลบ', () => change(null)),
               ),
