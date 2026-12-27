@@ -323,15 +323,29 @@ function homes(houses: House[]) {
   });
 }
 
-const leaf = (r: number, colour: string, x: number, y: number, z: number) =>
-  paint(new THREE.IcosahedronGeometry(r, 1).translate(x, y, z), colour);
+/** A ball of leaves. A phone gets one of a quarter of the triangles, shaded round all the same. */
+function leaf(lite: boolean, r: number, colour: string, x: number, y: number, z: number) {
+  // the coarse ball lies inside the fine one, so it is drawn a little larger
+  const ball = new THREE.IcosahedronGeometry(lite ? r * 1.08 : r, lite ? 0 : 1);
+  if (lite) {
+    const { position, normal } = ball.attributes;
+    const out = new THREE.Vector3();
+    for (let i = 0; i < position.count; i++) {
+      out.fromBufferAttribute(position, i).normalize();
+      normal.setXYZ(i, out.x, out.y, out.z);
+    }
+  }
+  return paint(ball.translate(x, y, z), colour);
+}
 
-const tree = [
-  paint(new THREE.CylinderGeometry(0.14, 0.22, 1.0, 6).translate(0, 0.5, 0), '#8a5a34'),
-  leaf(0.78, '#4f9e35', 0, 1.45, 0), leaf(0.55, '#62b13f', -0.5, 1.25, 0.25),
-  leaf(0.55, '#5aa93a', 0.52, 1.3, 0.1), leaf(0.5, '#79c24c', 0.05, 1.95, 0.15),
-];
-const bush = [leaf(0.34, '#58a63a', 0, 0.24, 0), leaf(0.24, '#6fbb48', 0.3, 0.18, 0.1)];
+export const plantShapes = (lite: boolean) => ({
+  tree: [
+    paint(new THREE.CylinderGeometry(0.14, 0.22, 1.0, 6).translate(0, 0.5, 0), '#8a5a34'),
+    leaf(lite, 0.78, '#4f9e35', 0, 1.45, 0), leaf(lite, 0.55, '#62b13f', -0.5, 1.25, 0.25),
+    leaf(lite, 0.55, '#5aa93a', 0.52, 1.3, 0.1), leaf(lite, 0.5, '#79c24c', 0.05, 1.95, 0.15),
+  ],
+  bush: [leaf(lite, 0.34, '#58a63a', 0, 0.24, 0), leaf(lite, 0.24, '#6fbb48', 0.3, 0.18, 0.1)],
+});
 /** How far each plant reaches from its middle at scale 1, in map pixels, and the white road edge. */
 const REACH = { tree: 10.8, bush: 5.6 };
 const EDGE = 2.5;
@@ -342,7 +356,8 @@ const TINTS = ['#ffffff', '#e9f7d8', '#d6ecc8', '#fff6d0'];
 const BLOSSOM = '#ffc3dd'; // tints a few crowns towards pink
 
 /** Big clumps where the paper map has them, then little trees and bushes in the free gaps. */
-function greenery(map: MapData, houses: House[], bank: Landmark, moved: (p: XY) => XY) {
+function greenery(map: MapData, houses: House[], bank: Landmark, moved: (p: XY) => XY, lite: boolean) {
+  const { tree, bush } = plantShapes(lite);
   const allHomes = map.houses.map((h) => displayPoint([h.u, h.v]));
   // The main road is drawn on past both edges of the map (scene.ts), so keep plants off all of it.
   const roads = map.roads.map((r) => {
@@ -585,11 +600,11 @@ const building = (model: THREE.Group) => {
   return model;
 };
 
-export function villageModels(map: MapData, styled: Set<string>, moved: (p: XY) => XY) {
+export function villageModels(map: MapData, styled: Set<string>, moved: (p: XY) => XY, lite = false) {
   const houses = map.houses.filter((h) => styled.has(h.id));
   const bank = map.landmarks.find((l) => l.type === 'bank')!;
   const group = new THREE.Group();
-  group.add(...homes(houses), ...greenery(map, houses, bank, moved), ...nameSigns(houses), building(bankModel(bank)));
+  group.add(...homes(houses), ...greenery(map, houses, bank, moved, lite), ...nameSigns(houses), building(bankModel(bank)));
   if (DONE_ZONES.includes('A2')) group.add(trafficLight());
   if (DONE_ZONES.includes('B1')) {
     const river = sign('แม่น้ำยม', 9, 2.2, '#1d5f99');

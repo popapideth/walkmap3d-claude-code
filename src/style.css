@@ -21,7 +21,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 #compass text { font-size: 22px; font-weight: 700; text-anchor: middle; dominant-baseline: central; fill: #17324d; }
 #compass .north { fill: #c62828; }
 
-#error {
+#loading, #error {
   position: fixed; inset: 0; margin: auto; width: min(90%, 420px); height: fit-content;
   padding: 24px; border-radius: 12px; background: #fff; font-size: 18px; line-height: 1.6; text-align: center;
 }

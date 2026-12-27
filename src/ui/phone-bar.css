@@ -1,8 +1,8 @@
 /*
- * TRIAL (phase 6): on an upright phone the four buttons stand in one bar at the bottom:
- * summary, home, search, log in (the user's order).
+ * An upright phone: the four buttons stand in one bar at the bottom: summary, home, search, log in
+ * (the user's order, PLAN.md section 6).
  * While the search box or a house window is open the bar is away: the home button goes back to the
- * top right, and the summary and log in buttons wait. To drop the trial, remove this file's link.
+ * top right, and the summary and log in buttons wait.
  */
 @media (max-width: 700px) {
   :root { --bar-w: calc((100vw - 24px) / 4); --bar-top: calc(76px + env(safe-area-inset-bottom)); }

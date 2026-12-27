@@ -13,7 +13,7 @@ import { mountChrome } from './ui/chrome.ts';
 import { mountSummary } from './ui/summary.ts';
 import { createSearchBox, isPhone, dropsSearch, listCovers, NARROW } from './ui/search-box.ts';
 import { bestView, coveredBy, groupView, houseView, offScreen } from './ui/fit.ts';
-import { screenKind, uiScale } from './ui/scale.ts';
+import { pixelRatio, screenKind, uiScale } from './ui/scale.ts';
 import { createOffScreen } from './ui/off-screen.ts';
 import { createLayer } from './ui/labels.ts';
 import { createBackend } from './data/backend.ts';
@@ -25,6 +25,7 @@ import { createHouseWindow } from './ui/house-window.ts';
 import { mountExport } from './ui/export.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#map')!;
+const loading = document.querySelector<HTMLElement>('#loading')!;
 
 function createRenderer() {
   try {
@@ -47,7 +48,7 @@ async function loadMap(): Promise<MapData> {
 }
 
 function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend, fromPage: Set<string>) {
-  const scene = buildScene(map);
+  const scene = buildScene(map, isPhone(innerWidth, innerHeight));
   const camera = new THREE.PerspectiveCamera(45, 1, 10, 30000);
   const params = { ...DEFAULTS };
   const aspect = () => innerWidth / innerHeight;
@@ -333,8 +334,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend, fro
     // only the computer styles in ui.css read these
     document.documentElement.style.setProperty('--ui', String(uiScale(innerWidth, innerHeight)));
     document.documentElement.dataset.screen = screenKind(innerWidth, innerHeight);
-    // a big screen has far more pixels to fill than a phone, so it is drawn a little less sharp
-    renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth > 1000 ? 1.25 : 2));
+    renderer.setPixelRatio(pixelRatio(innerWidth, innerHeight, devicePixelRatio));
     renderer.setSize(innerWidth, innerHeight, false);
     if (atHome) {
       goal = null;
@@ -379,6 +379,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend, fro
     document.body.classList.toggle('close-up', closeUp && isPhone(innerWidth, innerHeight));
     applyPose(camera, state, params, innerWidth, innerHeight);
     renderer.render(scene, camera);
+    loading.hidden = true;
     layer.update(state, params, innerWidth, innerHeight);
     pointTo(windowOpen || !found.length ? [] : offScreen(found, state, params, innerWidth, innerHeight, hiding()));
     summary.update(innerWidth, innerHeight, state.t, windowOpen || several);
@@ -403,6 +404,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend, fro
 
 const renderer = createRenderer();
 const showError = (message?: string) => {
+  loading.hidden = true;
   const el = document.querySelector<HTMLElement>('#error')!;
   if (message) el.textContent = message;
   el.hidden = false;
@@ -423,6 +425,8 @@ if (renderer) {
       const numbered = applyAddedNumbers(map, added);
       // the houses that have a number only because the page gave it one
       const fromPage = new Set(numbered.houses.filter((h, i) => h.no !== map.houses[i].no).map((h) => h.id));
+      // building the scene holds the page still: let the loading words be drawn first
+      await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
       start(renderer, numbered, source, fromPage);
     },
     () => showError('โหลดข้อมูลแผนที่ไม่ได้ ลองเปิดหน้านี้ใหม่'),

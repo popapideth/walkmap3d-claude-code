@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screenKind, windowScale, uiScale } from './scale.ts';
+import { pixelRatio, screenKind, windowScale, uiScale } from './scale.ts';
 
 describe('uiScale', () => {
   it('keeps the boxes at the size the user chose on a large screen', () => {
@@ -30,5 +30,21 @@ describe('screenKind', () => {
       expect(screenKind(w, h), `${w}x${h}`).toBe('');
       expect(windowScale(w, h)).toBe(1);
     }
+  });
+});
+
+describe('pixelRatio', () => {
+  it('draws a phone a little less sharp than its screen, upright or on its side', () => {
+    expect(pixelRatio(390, 780, 3)).toBe(1.5);
+    expect(pixelRatio(850, 390, 3)).toBe(1.5);
+  });
+
+  it('keeps tablets and computers as they were', () => {
+    expect(pixelRatio(800, 1280, 3)).toBe(2);
+    expect(pixelRatio(1920, 1080, 2)).toBe(1.25);
+  });
+
+  it('never draws finer than the screen', () => {
+    expect(pixelRatio(390, 780, 1)).toBe(1);
   });
 });

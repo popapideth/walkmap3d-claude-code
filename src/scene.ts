@@ -57,7 +57,7 @@ const scatter = (a: number, b: number) => {
   return n - Math.floor(n);
 };
 
-function fields() {
+function fields(lite: boolean) {
   const group = new THREE.Group();
   const plots = new Map<string, number[]>();
   const trees: [number, number, number][] = [];
@@ -93,7 +93,7 @@ function fields() {
     material.side = THREE.DoubleSide;
     group.add(new THREE.Mesh(geometry, material));
   }
-  const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), mat('#5da24d'), trees.length);
+  const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, lite ? 1 : 2), mat('#5da24d'), trees.length);
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.2, 1, 6), mat('#8a5a34'), trees.length);
   const m = new THREE.Matrix4();
   trees.forEach(([x, z, s], i) => {
@@ -328,7 +328,8 @@ function landmark(l: Landmark) {
   return group;
 }
 
-export function buildScene(source: MapData) {
+/** `lite`: rounder shapes are built of fewer triangles, for a phone. */
+export function buildScene(source: MapData, lite = false) {
   const map = arrange(source);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#8fd3f7');
@@ -350,7 +351,7 @@ export function buildScene(source: MapData) {
   scene.add(flat([...bank, ...beside(RIVER_WIDTH).reverse()], '#3fa9e0', 0.05), riverDetails(shore, beside));
 
   // A thin line of small trees along the far bank.
-  const crown = new THREE.SphereGeometry(1, 12, 8);
+  const crown = new THREE.SphereGeometry(1, lite ? 8 : 12, lite ? 6 : 8);
   const count = Math.floor((landRight(shoreEnd) - LAND_LEFT - 6) / 3.4);
   const rows = ['#5da24d', '#6fb556'].map((c) => new THREE.InstancedMesh(crown, mat(c), Math.ceil((count + 1) / 2)));
   const m = new THREE.Matrix4();
@@ -360,7 +361,7 @@ export function buildScene(source: MapData) {
     const z = bankZ(shore, x) - RIVER_WIDTH - TREE_STRIP / 2 - (i % 3) * 0.6;
     rows[i % 2].setMatrixAt(Math.floor(i / 2), m.makeScale(r, r, r).setPosition(x, r * 0.8, z));
   }
-  scene.add(...rows, fields());
+  scene.add(...rows, fields(lite));
 
   const mainPoints = map.roads.find((r) => r.name === MAIN_ROAD_NAME)!.points;
   for (const r of map.roads) {
@@ -374,7 +375,7 @@ export function buildScene(source: MapData) {
   }
   // Phase 2: the finished zones use the new models, the rest are still plain boxes.
   const styled = styledHouses(source, map);
-  scene.add(...houses(map.houses.filter((h) => !styled.has(h.id))), markers(map.houses), villageModels(map, styled, arrangedPoint(source)));
+  scene.add(...houses(map.houses.filter((h) => !styled.has(h.id))), markers(map.houses), villageModels(map, styled, arrangedPoint(source), lite));
   for (const l of map.landmarks) if (!hasModel(l)) scene.add(landmark(l));
   scene.add(villageDetail(map));
   mergeByColour(scene);
