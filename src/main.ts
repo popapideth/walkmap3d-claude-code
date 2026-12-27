@@ -19,7 +19,7 @@ import { createLayer } from './ui/labels.ts';
 import { createBackend } from './data/backend.ts';
 import { applyAddedNumbers } from './data/demo.ts';
 import type { Backend } from './data/types.ts';
-import { mountAccount } from './ui/account.ts';
+import { afterLogin, mountAccount } from './ui/account.ts';
 import { createHouseWindow } from './ui/house-window.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#map')!;
@@ -71,6 +71,12 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
   const anchors = houseAnchors(drawn);
   const layer = createLayer(document.querySelector<HTMLElement>('#overlay')!, anchors);
   let windowOpen = false;
+  let openId: string | null = null;
+  /** The account a typed form is being kept for, while the login is asked for again. */
+  let keptFor: string | null = null;
+  /** May the user's action go on to this house (null = away from any)? Asks before typed data is dropped. */
+  const mayGo = (id: string | null) =>
+    id !== null && id === openId && houseWindow.editing() ? false : houseWindow.canLeave();
   /** The houses the last search found. */
   let found: Anchor[] = [];
   /** Several of them are being shown, so the summary makes room. */
@@ -103,6 +109,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
     // out of the way until the user opens it again
     if (id && isPhone(innerWidth, innerHeight)) key.open = false;
     windowOpen = id !== null;
+    openId = id;
     if (!id) seeThrough(null, state);
     layer.setSelected(id);
     if (id) houseWindow.open(id);
@@ -113,7 +120,18 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
   const houseWindow = createHouseWindow(document.body, source, drawn, () => {
     select(null);
     searchBox.restore();
-  }, () => account.ask(), () => {});
+  }, () => account.ask(), (h) => {
+    summary.refresh();
+    const house = drawn.houses.find((x) => x.id === h.house_id);
+    if (house && house.no === null && h.house_no !== null) {
+      house.no = h.house_no;
+      layer.setNumber(h.house_id, h.house_no);
+      houseWindow.setNumber(h.house_id, h.house_no);
+    }
+    // what the last search listed may no longer be so
+    searchBox.clear();
+    dirty = true;
+  });
   /** Open a house and bring it to the middle of what its window leaves free. */
   const go = (id: string) => {
     const a = anchors.find((x) => x.id === id);
@@ -136,6 +154,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
   const left = document.querySelector<HTMLElement>('#left')!;
   // The summary opens over the other things, so they are put away for it, and it for them.
   const summary = mountSummary(document.body, source, () => {
+    if (!houseWindow.canLeave()) return false;
     select(null);
     searchBox.collapse();
     if (isPhone(innerWidth, innerHeight)) key.open = false;
@@ -153,7 +172,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
       dirty = true; // the arrows count again
     },
     dismiss() {
-      select(null);
+      if (houseWindow.canLeave()) select(null);
     },
     found(ids) {
       setFound(ids);
@@ -166,7 +185,9 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
       several = true;
       dirty = true;
     },
-    choose: go,
+    choose: (id) => {
+      if (mayGo(id)) go(id);
+    },
     clear() {
       setFound([]);
     },
@@ -174,7 +195,15 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
     fake: source.fake,
   });
   const account = mountAccount(document.body, source, {
-    loggedIn() {
+    mayLogOut: () => houseWindow.canLeave(),
+    loggedIn(name) {
+      if (keptFor !== null) {
+        const before = keptFor;
+        keptFor = null;
+        if (afterLogin(before, name) === 'keep') searchBox.forgetLogin();
+        else goHome();
+        return;
+      }
       // an open house is what was being asked for: a search run again would close it
       if (windowOpen) {
         houseWindow.reload();
@@ -182,7 +211,19 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
       } else searchBox.rerun();
     },
     /** Whatever showed people goes away with the login, and the view starts over. */
-    loggedOut: () => goHome(),
+    loggedOut({ forced, accountClosed }, name) {
+      // a login that merely ran out: what was typed waits for the same user
+      if (forced && !accountClosed && houseWindow.dirty()) {
+        keptFor = name;
+        account.ask(() => {
+          keptFor = null;
+          goHome();
+        });
+        return true;
+      }
+      keptFor = null;
+      goHome();
+    },
   });
   const goHome = () => {
     searchBox.clear();
@@ -226,11 +267,12 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
 
   attachControls(canvas, {
     tap(px, py) {
+      const id = layer.labelAt(px, py) ?? pickHouse(anchors, state, params, innerWidth, innerHeight, px, py);
+      if (!mayGo(id)) return;
       // A tap is newer than anything still flying or being searched for.
       searchBox.cancel();
       searchBox.collapse();
       goal = null;
-      const id = layer.labelAt(px, py) ?? pickHouse(anchors, state, params, innerWidth, innerHeight, px, py);
       if (id) go(id);
       else select(null);
     },
@@ -255,7 +297,13 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
     },
   });
 
-  document.querySelector('#home')!.addEventListener('click', goHome);
+  document.querySelector('#home')!.addEventListener('click', () => {
+    if (houseWindow.canLeave()) goHome();
+  });
+  // closing or reloading the page asks too
+  addEventListener('beforeunload', (e) => {
+    if (houseWindow.dirty()) e.preventDefault();
+  });
 
   let phone = isPhone(innerWidth, innerHeight);
   const resize = () => {

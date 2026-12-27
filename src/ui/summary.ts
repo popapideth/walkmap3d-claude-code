@@ -39,8 +39,8 @@ export class PanelState {
   }
 }
 
-/** `onOpen`: the panel was asked for, so anything in its place has to go. */
-export function mountSummary(root: HTMLElement, source: DataSource, onOpen: () => void) {
+/** `onOpen`: the panel was asked for, so anything in its place has to go; false = it may not. */
+export function mountSummary(root: HTMLElement, source: DataSource, onOpen: () => boolean | void) {
   const button = el('button', 'summary-button', 'สรุปข้อมูล');
   button.type = 'button';
   const panel = el('section', 'summary');
@@ -51,7 +51,7 @@ export function mountSummary(root: HTMLElement, source: DataSource, onOpen: () =
   panel.append(close, el('h2', '', 'สรุปข้อมูลชุมชน'), body);
   root.append(button, panel);
 
-  source.summary().then((s) => {
+  const count = () => source.summary().then((s) => {
     const rows = summaryRows(s);
     const total = el('div', 'total');
     total.append(icon('person'), el('span', '', 'จำนวนประชากรทั้งหมด'), el('strong', '', String(s.total)), el('span', '', 'คน'));
@@ -76,6 +76,7 @@ export function mountSummary(root: HTMLElement, source: DataSource, onOpen: () =
     ages.append(pie, list);
     body.replaceChildren(total, el('h3', '', 'กลุ่มอายุ'), ages, ...(source.fake ? [el('p', 'badge', 'ข้อมูลสมมติ')] : []));
   }, () => body.replaceChildren(el('p', '', 'โหลดข้อมูลสรุปไม่ได้')));
+  count();
 
   const state = new PanelState();
   const draw = () => {
@@ -84,7 +85,7 @@ export function mountSummary(root: HTMLElement, source: DataSource, onOpen: () =
   };
   draw();
   button.addEventListener('click', () => {
-    onOpen();
+    if (onOpen() === false) return;
     state.ask(true);
     draw();
   });
@@ -94,6 +95,10 @@ export function mountSummary(root: HTMLElement, source: DataSource, onOpen: () =
   });
 
   return {
+    /** The data changed. */
+    refresh() {
+      count();
+    },
     update(width: number, height: number, t: number, windowOpen: boolean) {
       state.auto(summaryCollapsed(width, t, windowOpen, height));
       draw();

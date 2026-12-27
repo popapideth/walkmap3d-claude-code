@@ -206,6 +206,7 @@ export function createHouseWindow(
     },
     close,
     editing: () => form !== null,
+    dirty: () => form?.dirty() ?? false,
     canLeave,
     /** A number was given: the house is named by it from now on. */
     setNumber(id: string, no: string) {

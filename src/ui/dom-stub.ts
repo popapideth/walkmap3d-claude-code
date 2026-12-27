@@ -15,6 +15,17 @@ export class StubNode {
   scrollTop = 0;
   innerHTML = '';
   style = { setProperty: () => {} };
+  open = false;
+  showModal() {
+    this.open = true;
+  }
+  close() {
+    this.open = false;
+    this.fire('close');
+  }
+  querySelectorAll() {
+    return [];
+  }
 
   constructor(readonly tag: string) {}
 

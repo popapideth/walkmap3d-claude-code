@@ -73,6 +73,14 @@ export function createLayer(root: HTMLElement, anchors: Anchor[]) {
     setFound(ids: string[]) {
       found = ids;
     },
+    /** A number was given to a house that had none. */
+    setNumber(id: string, no: string) {
+      const house = byId.get(id);
+      if (!house) return;
+      house.no = no;
+      nodes.get(id)?.remove();
+      nodes.delete(id);
+    },
     /** The house whose label covers this pixel. Labels let drags through, so taps ask here. */
     labelAt: (px: number, py: number) =>
       visible.find((i) => px >= i.x && px <= i.x + i.w && py >= i.y && py <= i.y + i.h)?.id ?? null,

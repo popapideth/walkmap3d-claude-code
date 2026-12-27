@@ -5,7 +5,22 @@ import { el } from './dom.ts';
 import { icon } from './icons.ts';
 import { createToast } from './toast.ts';
 
-export function mountAccount(root: HTMLElement, source: Backend, on: { loggedIn(): void; loggedOut(): void }) {
+/** A form is kept over a login that ran out: only the same account may take it up again. */
+export const afterLogin = (before: string, now: string): 'keep' | 'discard' => (before && before === now ? 'keep' : 'discard');
+
+export type LoggedOut = { forced: boolean; accountClosed: boolean };
+
+export function mountAccount(
+  root: HTMLElement,
+  source: Backend,
+  on: {
+    loggedIn(name: string): void;
+    /** True: something is being kept for this user, so ask them to log in again. */
+    loggedOut(how: LoggedOut, name: string): boolean | void;
+    /** False: the user would rather stay. */
+    mayLogOut(): boolean;
+  },
+) {
   const button = el('button', 'account', 'เข้าสู่ระบบ');
   button.type = 'button';
 
@@ -72,7 +87,10 @@ export function mountAccount(root: HTMLElement, source: Backend, on: { loggedIn(
     button.title = profile?.display_name ?? '';
     button.classList.toggle('in', profile !== null); // ui.css places the two differently on a phone
   };
-  const ask = () => {
+  /** What to do if the login that was asked for is given up. */
+  let givenUp: (() => void) | null = null;
+  const ask = (onCancel?: () => void) => {
+    if (onCancel) givenUp = onCancel;
     say.textContent = '';
     password.input.value = '';
     reveal(false);
@@ -80,12 +98,14 @@ export function mountAccount(root: HTMLElement, source: Backend, on: { loggedIn(
   };
   /** The button was pressed: the end of the login is the user's own doing. */
   let leaving = false;
-  const signedOut = () => {
+  const signedOut = (accountClosed = false) => {
     if (!profile) return;
+    const { display_name } = profile;
     profile = null;
     draw();
-    on.loggedOut();
+    const kept = on.loggedOut({ forced: !leaving, accountClosed }, display_name);
     if (leaving) toast('ออกจากระบบแล้ว', 'good');
+    else if (kept) toast('ล็อกอินหมดอายุ กรุณาล็อกอินใหม่', 'bad', 7000);
     else toast('ระบบออกให้แล้ว กรุณาเข้าสู่ระบบใหม่', 'bad', 7000);
   };
   const waiting = (yes: boolean) => {
@@ -99,6 +119,9 @@ export function mountAccount(root: HTMLElement, source: Backend, on: { loggedIn(
   dialog.addEventListener('close', () => {
     password.input.value = '';
     reveal(false);
+    const then = givenUp;
+    givenUp = null;
+    then?.();
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -110,8 +133,9 @@ export function mountAccount(root: HTMLElement, source: Backend, on: { loggedIn(
         waiting(false);
         profile = p;
         draw();
+        givenUp = null;
         dialog.close();
-        on.loggedIn();
+        on.loggedIn(p.display_name);
         toast('เข้าสู่ระบบแล้ว', 'good');
       },
       (error) => {
@@ -122,6 +146,7 @@ export function mountAccount(root: HTMLElement, source: Backend, on: { loggedIn(
   });
   button.addEventListener('click', () => {
     if (!profile) return ask();
+    if (!on.mayLogOut()) return;
     leaving = true;
     const done = () => {
       signedOut();
