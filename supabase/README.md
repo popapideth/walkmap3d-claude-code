@@ -59,6 +59,27 @@ npm run db:import -- private/ชื่อไฟล์.xlsx
 ต้องได้ **188 ครัวเรือน 473 คน** และมีรายการเลขที่ไม่อยู่ในแผนที่ (ถ้ามี)
 นำเข้าได้ครั้งเดียว ถ้ามีข้อมูลแล้วสคริปต์จะไม่ทำซ้ำ
 
+## เฟส 5: ให้เพิ่มและแก้ข้อมูลครัวเรือนได้
+
+ทำครั้งเดียว ตามลำดับ กับฐานข้อมูลที่ทำข้อ 1-6 แล้ว **ทำก่อนเปิดหน้าเว็บรุ่นใหม่ให้คนใช้**
+
+1. สำรองข้อมูล (ถาม secret key เหมือนเดิม):
+   ```powershell
+   npm run db:backup
+   ```
+   ต้องขึ้นว่าสำรองแล้ว พร้อมจำนวนครัวเรือน บ้าน และสมาชิก ไฟล์อยู่ใน `private/` ห้ามส่งให้ใคร
+2. SQL Editor: วางไฟล์ `supabase/phase5.sql` ทั้งไฟล์ แล้วกด **Run** ต้องขึ้น Success
+3. SQL Editor: วางไฟล์ `supabase/phase5-cron.sql` แล้วกด **Run**
+4. เช็กว่ามีงานตั้งเวลา: รันคำสั่งนี้ ต้องเห็นหนึ่งแถวชื่อ `purge-logs`
+   ```sql
+   select jobname, schedule, active from cron.job where jobname = 'purge-logs';
+   ```
+   วันถัดไปดูผลการทำงานได้ด้วย
+   ```sql
+   select status, start_time from cron.job_run_details
+   where jobid = (select jobid from cron.job where jobname = 'purge-logs') order by start_time desc limit 5;
+   ```
+
 ---
 
 ## งานที่ใช้ภายหลัง

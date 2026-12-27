@@ -94,12 +94,15 @@ describe.each(['open', 'closed'] as const)('permissions, %s default grants', (gr
     expect(await callable('anon')).toEqual(['community_summary', 'house_numbers']);
   });
 
-  it('a login adds only the three reading functions', async () => {
+  it('a login adds only the reading functions and the save', async () => {
     expect(await callable('authenticated')).toEqual([
+      'check_house_no',
       'community_summary',
       'house_numbers',
+      'house_types',
       'my_profile',
       'open_household',
+      'save_household',
       'search_people',
     ]);
   });
@@ -194,6 +197,7 @@ describe('functions', () => {
       version: 1,
       updated_at: expect.any(String),
       updated_by_name: null,
+      shared_house_ids: ['h001'],
       members: [
         {
           id: expect.any(String),
@@ -221,6 +225,7 @@ describe('functions', () => {
   it('two houses with the same number open the same household', async () => {
     const [a, b] = [await open('h002'), await open('h003')];
     expect(b).toEqual({ ...a, house_id: 'h003' });
+    expect(a.shared_house_ids).toEqual(['h002', 'h003']);
   });
 
   it('a house with no data is empty, not an error', async () => {
@@ -232,6 +237,7 @@ describe('functions', () => {
       version: null,
       updated_at: null,
       updated_by_name: null,
+      shared_house_ids: [],
       members: [],
     });
   });

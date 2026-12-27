@@ -10,7 +10,8 @@
     "test": "vitest run",
     "db:seed": "node tools/db-seed-houses.ts",
     "db:import": "node tools/db-import.ts",
-    "db:user": "node tools/db-create-user.ts"
+    "db:user": "node tools/db-create-user.ts",
+    "db:backup": "node tools/db-backup.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
