@@ -1,5 +1,5 @@
 /**
- * A throwaway Postgres (PGlite) that looks enough like Supabase to run supabase/schema.sql and phase5.sql.
+ * A throwaway Postgres (PGlite) that looks enough like Supabase to run supabase/schema.sql , phase5.sql and phase5-admin.sql.
  * Used by the tests only.
  */
 import { readFileSync } from 'node:fs';
@@ -35,7 +35,7 @@ export async function testbed(grants: Grants = 'open') {
   const db = new PGlite();
   await db.exec(SUPABASE_STUB);
   if (grants === 'open') await db.exec(OPEN_DEFAULTS);
-  for (const file of ['schema.sql', 'phase5.sql'])
+  for (const file of ['schema.sql', 'phase5.sql', 'phase5-admin.sql'])
     await db.exec(readFileSync(new URL(`../supabase/${file}`, import.meta.url), 'utf8'));
   await db.exec(`
     insert into auth.users (id) values ('${STAFF}'), ('${ADMIN}'), ('${INACTIVE}'), ('${NO_PROFILE}');

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** ให้บัญชี `admin` กู้คน ลบถาวร แก้เลขบ้านที่ใส่เพิ่ม แยกครัวเรือน และส่งออก Excel ได้จากหน้าเว็บ
+**Goal:** ให้บัญชี `admin` กู้คน แก้เลขบ้านที่ใส่เพิ่ม แยกครัวเรือน และส่งออก Excel ได้จากหน้าเว็บ
 
 **Architecture:** ฟังก์ชันฐานข้อมูลใหม่ในไฟล์ `supabase/phase5-admin.sql` ตรวจสิทธิ์ admin เองทุกตัว ชั้นข้อมูล (ของจริงและโหมดทดลอง) เพิ่มชนิด `Admin` และหน้าเว็บวางปุ่มในหน้าต่างบ้านเดิมผ่านโมดูลใหม่ `src/ui/admin-panel.ts`
 
@@ -17,7 +17,7 @@
 - ชื่อคนและข้อมูลในฟอร์มอยู่ในหน่วยความจำเท่านั้น ปิดหน้าต่างแล้วต้องหายจาก DOM
 - หน้าเว็บเรียกฟังก์ชันฐานข้อมูลเท่านั้น ใช้ publishable key เท่านั้น
 - ปุ่มผู้ดูแลขึ้นเฉพาะตอนดูข้อมูล ไม่ขึ้นตอนแก้ในฟอร์ม
-- คำบนปุ่ม: "กู้คืน", "ลบถาวร", "แก้เลขบ้าน", "แยกครัวเรือน", "ส่งออก Excel"
+- คำบนปุ่ม: "กู้คืน", "แก้เลขบ้าน", "แยกครัวเรือน", "ส่งออก Excel"
 - หัวคอลัมน์ Excel: บ้านเลขที่, ประเภทบ้าน, สมาชิกคนที่, ชื่อ-นามสกุล, อายุ, เพศ, โรคประจำตัว, สถานะความพิการ
 - TDD ทุกงาน คำสั่งเทสต์ทั้งหมด: `npx vitest run --exclude ".claude/**" --exclude "**/node_modules/**" --testTimeout 60000` และ `npx tsc --noEmit`
 - ทำบน branch ใหม่ `admin-tools` จาก `phase3-ui` ใน worktree
@@ -27,7 +27,6 @@
 2. เปลี่ยนบ้านหรือปิดหน้าต่างขณะรายชื่อคนที่นำออกยังโหลดไม่เสร็จ → ชื่อของบ้านเก่าไม่โผล่ (Task 4)
 3. ออกจากระบบหรือล็อกอินหมดอายุขณะเปิดปุ่มผู้ดูแลหรือกล่องยืนยันอยู่ → ปุ่ม กล่อง และชื่อหายหมด (Task 4)
 4. ชื่อหรือโรคที่ขึ้นต้นด้วย `=` `+` `-` `@` → ใน Excel เป็นข้อความ ไม่ใช่สูตร (Task 5)
-5. ลบคนที่เคยเปลี่ยนชื่อ → ชื่อเก่าก็ต้องไม่เหลือในประวัติ (Task 2)
 
 ---
 
@@ -65,28 +64,20 @@
 - [ ] **Step 4: รันซ้ำ** Expected: PASS
 - [ ] **Step 5: Commit** `feat: admin database functions for restore, number and split`
 
-### Task 2: ฐานข้อมูล — ลบถาวรและส่งออก
+### Task 2: ฐานข้อมูล — ส่งออก
 
 **Files:** Modify `supabase/phase5-admin.sql`, `tools/db-admin.test.ts`
 
 **Interfaces:**
-- Produces:
-  - `admin_delete_person(p_house_id text, p_version integer, p_member_id uuid) returns jsonb` (รูป `household_json`)
-  - `admin_export() returns jsonb` → แถว `{house_no, house_type, seq, full_name, sex, age, chronic_disease, disability}` เฉพาะคนที่ยังอยู่ อายุจาก `app.current_age` เรียงตาม house_no, household id, seq
+- Produces: `admin_export() returns jsonb` → แถว `{house_no, house_type, seq, full_name, sex, age, chronic_disease, disability}` เฉพาะคนที่ยังอยู่ อายุจาก `app.current_age` เรียงตาม house_no, household id, seq และจด `change_log` action `export`
 
-- [ ] **Step 1: เทสต์**
-  - `delete removes a current person and a removed person for good`
-  - `no name of theirs is left in any table, old names included` — เปลี่ยนชื่อผ่าน `save_household` สองครั้ง ค้นด้วยชื่อ (ให้มีแถวใน `search_log`) ลบ แล้วแปลงทุกแถวของ `members`, `change_log`, `search_log`, `access_log` เป็นข้อความ ต้องไม่มีทั้งชื่อเก่าและใหม่
-  - `other people in the same history rows are kept`
-  - `a person who was moved along by joining households is scrubbed too` (อยู่ใน `old_data.others`)
-  - `the household stays when the last person is deleted` (เลขบ้านและประเภทบ้านยังอยู่)
-  - `the log says who deleted and where, not whom` → action `delete_person`, `old_data = {"house_id": …}`, `new_data` null
-  - `export gives active people with today's age` และ `export writes a log row` (action `export`)
-  - staff เรียกทั้งสองฟังก์ชันไม่ได้
-- [ ] **Step 2: รัน** Expected: FAIL ("function does not exist")
-- [ ] **Step 3: เขียนฟังก์ชัน** ลำดับ: เก็บชื่อทุกแบบของ id นั้นจาก `members` และ `change_log` → ลบแถว `search_log` ที่ `kind = 'name'` และชื่อใดชื่อหนึ่งมีคำค้นอยู่ข้างใน → ตัดสมาชิก id นั้นออกจาก `old_data.members`, `new_data.members`, `old_data.others[*].members` → ลบแถว `members` → จดประวัติ
-- [ ] **Step 4: รัน** Expected: PASS แล้วรันทั้งชุด
-- [ ] **Step 5: Commit** `feat: delete a person for good and export the data`
+- [ ] **Step 1: เทสต์** `export gives active people with today's age and writes a log row`; staff เรียกไม่ได้
+- [ ] **Step 2: รัน** Expected: FAIL
+- [ ] **Step 3: เขียนฟังก์ชัน**
+- [ ] **Step 4: รันทั้งชุด** Expected: PASS
+- [ ] **Step 5: Commit** `feat: export the data`
+
+ปุ่มลบถาวรถูกตัดออก (ผู้ใช้สั่ง 2026-12-27)
 
 ### Task 3: ชั้นข้อมูลและโหมดทดลอง
 
@@ -95,7 +86,7 @@
 - Test: `src/data/backend.test.ts`, `mock.test.ts`
 
 **Interfaces:**
-- Consumes: ฟังก์ชัน SQL ของ Task 1-2
+- Consumes: ฟังก์ชัน SQL ของ Task 1-2 (ไม่มีลบถาวร)
 - Produces ใน `types.ts`:
 ```ts
 export type RemovedMember = { id: string; full_name: string; reason: RemoveReason };
@@ -110,7 +101,6 @@ export type ExportRow = {
 export type Admin = {
   adminHouse(houseId: string): Promise<AdminHouse>;
   restore(houseId: string, version: number | null, memberId: string): Promise<Household>;
-  deletePerson(houseId: string, version: number | null, memberId: string): Promise<Household>;
   changeNumber(houseId: string, version: number | null, no: string | null, confirmUsed: boolean): Promise<Household>;
   split(houseId: string, version: number | null, leavingHouseId: string, memberIds: string[]): Promise<Household>;
   exportRows(): Promise<ExportRow[]>;
@@ -121,7 +111,7 @@ export type Admin = {
 
 - [ ] **Step 1: เทสต์**
   - `backend.test.ts`: `each admin call goes to its function with the p_ names`; `not_admin does not end the login`
-  - `mock.test.ts`: เทสต์ชื่อเดียวกับ Task 1-2 สำหรับ restore, delete, change number, split, export และ `a number removed leaves houseNumbers`
+  - `mock.test.ts`: เทสต์ชื่อเดียวกับ Task 1-2 สำหรับ restore, change number, split, export และ `a number removed leaves houseNumbers`
   - `demo`: `the user admin is an admin, others are staff`; `staff get not_admin`
   - `errors`: แต่ละรหัสมีข้อความไทยของตัวเอง
 - [ ] **Step 2: รัน** `npx vitest run src/data` Expected: FAIL
@@ -133,23 +123,21 @@ export type Admin = {
 
 **Files:**
 - Create: `src/ui/admin-panel.ts`, `src/ui/admin-panel.test.ts`
-- Modify: `src/ui/confirm.ts`, `house-window.ts`, `account.ts`, `ui.css`, `dom-stub.ts` (เท่าที่เทสต์ต้องใช้), `src/main.ts`
+- Modify: `house-window.ts`, `account.ts`, `ui.css`, `dom-stub.ts` (เท่าที่เทสต์ต้องใช้), `src/main.ts`
 
 **Interfaces:**
 - Consumes: `Admin`, `AdminHouse`, `adminErrorText`
 - Produces:
-  - `createConfirm(root).ask(question, yes, no, then, opts?: { note?: string; mustTick?: string })` — มี `mustTick` ปุ่ม yes กดไม่ได้จนกว่าจะติ๊ก
   - `account.ts` handler ใหม่ `role(role: 'admin' | 'staff' | null): void` เรียกทุกครั้งที่ล็อกอิน ออก หรืออ่านโปรไฟล์ตอนเปิดหน้า
+  - `createConfirm(root)` เดิม ใช้ถามยืนยันกู้คืน แก้เลข และแยก
   - `createAdminPanel(data: Household, info: AdminHouse, admin: Admin & Editing, popup, on: { changed(h: Household): void; failed(text: string): void }): HTMLElement`
   - `createHouseWindow(...)` คืนเพิ่ม `setAdmin(yes: boolean): void`
   - `onSaved` ใน `main.ts` รองรับ `house_no === null` ของบ้านที่เคยมีเลขเพิ่ม (ป้ายหาย ค้นไม่เจอ) รวมถึงบ้านที่ถูกแยกออก
 
-ข้อความกล่องลบถาวร: คำถาม `ลบ "<ชื่อ>" ถาวรใช่ไหม`, note `ไฟล์สำรองและไฟล์ Excel ที่ส่งออกไปแล้วจะยังมีข้อมูลคนนี้อยู่`, mustTick `เข้าใจว่าเอาคืนไม่ได้`, ปุ่ม `ลบถาวร` / `ไม่ลบ`
 
 - [ ] **Step 1: เทสต์**
   - `staff see no admin buttons and nothing is asked of the admin functions`
-  - `the admin sees who was taken out, with restore and delete`; `every member card has delete`
-  - `nothing is deleted until the box is ticked and the button pressed`
+  - `the admin sees who was taken out, with restore`
   - `change number is offered only for an added number`; `a used number asks before it is saved`
   - `split is offered only for households joined from the page; ticked members are sent`
   - `no admin buttons while the form is open`

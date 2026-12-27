@@ -312,7 +312,7 @@ begin
     if v_type = '' then
       raise exception 'invalid:house_type:0' using errcode = '22023';
     end if;
-    insert into public.households (house_no, house_type, updated_by) values (house.map_no, v_type, uid) returning * into home;
+    insert into public.households (house_no, house_type, updated_by) values (coalesce(house.map_no, house.added_no), v_type, uid) returning * into home;
     created := true;
     update public.houses h set household_id = home.id
     where h.id = house.id or (h.map_no = house.map_no and h.household_id is null);

@@ -172,7 +172,7 @@ export function mockSource(map: MapData, who: () => string = () => 'ผู้ใ
     let created = false;
     if (!home && !join) {
       id = `hh-new-${++made}`;
-      home = { no: house.no, type, version: 1, updated_at: null, updated_by_name: null, members: [] };
+      home = { no: numberOf(house), type, version: 1, updated_at: null, updated_by_name: null, members: [] };
       homes.set(id, home);
       for (const x of map.houses) if (x.id === house.id || (house.no !== null && x.no === house.no)) homeOf.set(x.id, id);
       created = true;

@@ -94,8 +94,13 @@ describe.each(['open', 'closed'] as const)('permissions, %s default grants', (gr
     expect(await callable('anon')).toEqual(['community_summary', 'house_numbers']);
   });
 
-  it('a login adds only the reading functions and the save', async () => {
+  it('a login adds only the reading functions, the save, and the admin ones (which check the role themselves)', async () => {
     expect(await callable('authenticated')).toEqual([
+      'admin_change_number',
+      'admin_export',
+      'admin_house',
+      'admin_restore',
+      'admin_split',
       'check_house_no',
       'community_summary',
       'house_numbers',
