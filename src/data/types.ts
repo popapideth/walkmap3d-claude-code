@@ -26,7 +26,42 @@ export type Household = {
   version: number | null;
   updated_at: string | null;
   updated_by_name: string | null;
+  /** Every house of this household, sorted. Empty = no data yet. */
+  shared_house_ids: string[];
   members: Member[];
+};
+
+export type RemoveReason = 'moved' | 'died' | 'mistake';
+
+export type MemberInput = {
+  id: string | null; // null = a new person
+  full_name: string;
+  sex: 'male' | 'female';
+  /** false = the stored age and birth year stay as they are. */
+  age_changed: boolean;
+  age: number | null;
+  birth_year: number | null; // ค.ศ.
+  chronic_disease: string | null;
+  disability: string | null;
+};
+
+export type SaveInput = {
+  house_id: string;
+  version: number | null; // the version that was opened; null = it had no household
+  house_type: string;
+  members: MemberInput[]; // in display order
+  removed: { id: string; reason: RemoveReason }[];
+  new_no: string | null; // only when a number is being given
+  share: boolean | null; // null until the number is known to be used
+};
+
+export type NumberUse = { used: boolean; can_share: boolean };
+
+/** Writing. The database checks everything again. */
+export type Editing = {
+  save(input: SaveInput): Promise<Household>;
+  checkHouseNo(houseId: string, no: string, hasMembers: boolean): Promise<NumberUse>;
+  houseTypes(): Promise<string[]>;
 };
 
 export type SearchKind = 'name' | 'disease';
@@ -44,12 +79,12 @@ export type DataSource = {
 };
 
 /** The data and the login that opens it. */
-export type Backend = DataSource & {
+export type Backend = DataSource & Editing & {
   houseNumbers(): Promise<HouseNumber[]>;
   /** null = not logged in. */
   profile(): Promise<MyProfile | null>;
   signIn(username: string, password: string): Promise<MyProfile>;
   signOut(): Promise<void>;
   /** The session ended, by the button or by itself. */
-  onSignedOut(fn: () => void): void;
+  onSignedOut(fn: (accountClosed: boolean) => void): void;
 };

@@ -27,13 +27,19 @@ export function supabaseBackend(client: Client): Backend {
   };
   const closed = (e: unknown) => e instanceof DataError && e.message === 'account_inactive';
   let open = true;
+  let accountClosed = false; // why the session ended
+  const closeAccount = async () => {
+    accountClosed = true;
+    await signOut();
+  };
   /** A call for household data: a closed account, or a session that has run out, ends the login. */
-  async function held<T>(name: string, args: Record<string, unknown>): Promise<T> {
+  async function held<T>(name: string, args?: Record<string, unknown>): Promise<T> {
     try {
       return await call<T>(name, args);
     } catch (e) {
       // 42501 is "not logged in": there is no login to end
-      if (closed(e) || (e instanceof DataError && e.status === 401 && e.code !== '42501')) await signOut();
+      if (closed(e)) await closeAccount();
+      else if (e instanceof DataError && e.status === 401 && e.code !== '42501') await signOut();
       throw e;
     }
   }
@@ -44,6 +50,18 @@ export function supabaseBackend(client: Client): Backend {
     household: (houseId) => held('open_household', { p_house_id: houseId }),
     searchPeople: (q, kind) => held('search_people', { p_q: q, p_kind: kind }),
     houseNumbers: () => call('house_numbers'),
+    save: (input) =>
+      held('save_household', {
+        p_house_id: input.house_id,
+        p_version: input.version,
+        p_house_type: input.house_type,
+        p_members: input.members,
+        p_removed: input.removed,
+        p_new_no: input.new_no,
+        p_share: input.share,
+      }),
+    checkHouseNo: (houseId, no, hasMembers) => held('check_house_no', { p_house_id: houseId, p_no: no, p_has_members: hasMembers }),
+    houseTypes: () => held('house_types'),
     async profile() {
       const { data } = await client.auth.getSession();
       if (!data.session || !open) return null;
@@ -52,7 +70,7 @@ export function supabaseBackend(client: Client): Backend {
       } catch (e) {
         if (closed(e) || (e instanceof DataError && e.status === 401)) {
           open = false;
-          await signOut();
+          await (closed(e) ? closeAccount() : signOut());
           return null;
         }
         // the session is kept; the name will come another time
@@ -70,17 +88,18 @@ export function supabaseBackend(client: Client): Backend {
       try {
         const profile = await call<MyProfile>('my_profile');
         open = true;
+        accountClosed = false;
         return profile;
       } catch (e) {
         open = false;
-        await signOut();
+        await (closed(e) ? closeAccount() : signOut());
         throw e;
       }
     },
     signOut,
     onSignedOut(fn) {
       client.auth.onAuthStateChange((event) => {
-        if (event === 'SIGNED_OUT') fn();
+        if (event === 'SIGNED_OUT') fn(accountClosed);
       });
     },
   };

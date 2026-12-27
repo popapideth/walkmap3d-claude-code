@@ -3,7 +3,7 @@ import data from '../../public/data/map.json';
 import type { MapData } from '../map/types.ts';
 import { search } from '../ui/search.ts';
 import { applyAddedNumbers, demoBackend } from './demo.ts';
-import { DataError, errorText, needsLogin } from './errors.ts';
+import { DataError, errorText, needsLogin, saveErrorText } from './errors.ts';
 import { supabaseBackend, type Client } from './supabase.ts';
 
 const map = data as unknown as MapData;
@@ -32,6 +32,27 @@ describe('errorText, as the contract words it', () => {
     expect(needsLogin(new DataError('42501', '', 401))).toBe(true);
     expect(needsLogin(new DataError('PGRST301', '', 401))).toBe(true);
     expect(needsLogin(new DataError('P0001', 'account_inactive', 400))).toBe(false);
+  });
+});
+
+describe('words for a save that failed', () => {
+  it.each([
+    [new DataError('P0001', 'version_conflict', 400), 'มีการบันทึกบ้านนี้ไปแล้ว'],
+    [new DataError('22023', 'invalid:age:2', 400), 'คนที่ 2: อายุไม่ถูกต้อง'],
+    [new DataError('22023', 'invalid:house_no:0', 400), 'บ้านเลขที่ไม่ถูกต้อง'],
+    [new DataError('22023', 'number_locked', 400), 'บ้านหลังนี้มีเลขแล้ว แก้เลขไม่ได้'],
+    [new DataError('P0001', 'number_taken', 400), 'เลขนี้มีบ้านอื่นใช้แล้ว'],
+    [new DataError('P0001', 'cannot_share', 400), 'รวมเป็นครัวเรือนเดียวกันไม่ได้ ติดต่อผู้ดูแล'],
+    [new DataError('22023', 'nothing_to_save', 400), 'ยังไม่มีอะไรให้บันทึก'],
+    [new DataError('P0001', 'account_inactive', 400), 'บัญชีนี้ใช้งานไม่ได้ ติดต่อผู้ดูแล'],
+    [new DataError('P0001', 'save_failed', 400), 'ยังไม่ได้บันทึก ลองใหม่อีกครั้ง'],
+    [new DataError('', 'Failed to fetch', 0), 'ยังไม่ได้บันทึก ลองใหม่อีกครั้ง'],
+    [new Error('anything'), 'ยังไม่ได้บันทึก ลองใหม่อีกครั้ง'],
+  ])('%s', (error, text) => expect(saveErrorText(error)).toBe(text));
+
+  it('errorText knows them too', () => {
+    expect(errorText(new DataError('P0001', 'version_conflict', 400))).toBe('มีการบันทึกบ้านนี้ไปแล้ว');
+    expect(errorText(new DataError('22023', 'invalid:age:2', 400))).toBe('คนที่ 2: อายุไม่ถูกต้อง');
   });
 });
 
@@ -100,6 +121,45 @@ describe('supabaseBackend', () => {
       ['search_people', { p_q: 'สม', p_kind: 'disease' }],
       ['community_summary', undefined],
     ]);
+  });
+
+  const input = {
+    house_id: 'h001',
+    version: 2,
+    house_type: 'บ้านเดี่ยว',
+    members: [],
+    removed: [],
+    new_no: null,
+    share: null,
+  };
+
+  it('save calls save_household with p_ names', async () => {
+    const f = fake({});
+    await f.backend.save(input);
+    await f.backend.checkHouseNo('h004', '9', true);
+    await f.backend.houseTypes();
+    expect(f.calls).toEqual([
+      [
+        'save_household',
+        { p_house_id: 'h001', p_version: 2, p_house_type: 'บ้านเดี่ยว', p_members: [], p_removed: [], p_new_no: null, p_share: null },
+      ],
+      ['check_house_no', { p_house_id: 'h004', p_no: '9', p_has_members: true }],
+      ['house_types', undefined],
+    ]);
+  });
+
+  it('save on a closed account signs out and reports accountClosed true', async () => {
+    const f = fake({ save_household: { error: { code: 'P0001', message: 'account_inactive' }, status: 400 } });
+    const ended: boolean[] = [];
+    f.backend.onSignedOut((closed) => ended.push(closed));
+    await expect(f.backend.save(input)).rejects.toMatchObject({ message: 'account_inactive' });
+    f.emit('SIGNED_OUT');
+    expect(f.calls.at(-1)).toEqual(['signOut', { scope: 'local' }]);
+    expect(ended).toEqual([true]);
+    // the next login starts clean
+    await f.backend.signIn('staff01', 'pw');
+    f.emit('SIGNED_OUT');
+    expect(ended).toEqual([true, false]);
   });
 
   it('turns a database error into a DataError with its code and status', async () => {
