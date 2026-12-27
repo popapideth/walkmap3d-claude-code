@@ -76,6 +76,13 @@ describe('draftFrom and toSave', () => {
     expect(sent.share).toBe(false);
   });
 
+  it('takes ไม่มี as nothing, as the import did', () => {
+    const d = draftFrom(home());
+    d.members[0].otherDisease = ' ไม่มี ';
+    d.members[0].disability = 'ไม่มี';
+    expect(toSave(home(), d, null).members[0]).toMatchObject({ chronic_disease: null, disability: null });
+  });
+
   it('sends no control characters to the database', () => {
     const h = home();
     const d = draftFrom(h);

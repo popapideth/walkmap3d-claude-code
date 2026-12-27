@@ -108,6 +108,7 @@
 .house-form .used-number[hidden] { display: none; }
 .house-form .used-number > p:first-child { font-weight: 700; }
 .house-form .confirm { width: 100%; margin-top: 6px; background: #1769c2; color: #fff; }
+.house-form .body-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 /* the two buttons stay at the bottom while the form scrolls */
 .house-form .foot { position: sticky; bottom: 0; display: flex; gap: 8px; margin: 0 -12px; padding: 10px 12px; border-top: 1px solid #dbe7f5; background: #fff; }
 .house-form .foot button { flex: 1; min-height: 46px; }

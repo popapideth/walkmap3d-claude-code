@@ -285,6 +285,10 @@ begin
       others := app.other_households(house.id, home.id, v_no);
       perform 1 from public.households hh where hh.id = any(others) order by hh.id for update;
       join_other := exists (select 1 from public.members m where m.household_id = any(others) and m.removed_at is null);
+      -- เช็กอีกครั้งหลังล็อก: อีกฝั่งอาจเพิ่งมีสมาชิก สมาชิกของฝั่งนี้จะได้ไม่ค้างอยู่กับครัวเรือนที่ไม่มีบ้าน
+      if join_other and jsonb_array_length(p_members) > 0 then
+        raise exception 'cannot_share';
+      end if;
     end if;
   end if;
 
@@ -318,8 +322,9 @@ begin
     n := n + 1;
     v_id := (item ->> 'id')::uuid;
     v_name := btrim(item ->> 'full_name', blank);
-    v_disease := nullif(btrim(coalesce(item ->> 'chronic_disease', ''), blank), '');
-    v_disability := nullif(btrim(coalesce(item ->> 'disability', ''), blank), '');
+    -- "ไม่มี" คือไม่มี เหมือนตอนนำเข้าจาก Excel
+    v_disease := nullif(nullif(btrim(coalesce(item ->> 'chronic_disease', ''), blank), ''), 'ไม่มี');
+    v_disability := nullif(nullif(btrim(coalesce(item ->> 'disability', ''), blank), ''), 'ไม่มี');
     v_changed := (item ->> 'age_changed')::boolean;
     v_birth := case when v_changed then (item ->> 'birth_year')::integer end;
     v_age := case when v_changed and v_birth is null then (item ->> 'age')::integer end;

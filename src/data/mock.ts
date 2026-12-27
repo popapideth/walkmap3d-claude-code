@@ -60,6 +60,11 @@ type Home = {
 
 const HOUSE_TYPES = ['บ้านเดี่ยว', 'ห้องแถว'];
 const refuse = (message: string) => new DataError('P0001', message, 400);
+/** Empty and "ไม่มี" are both nothing. */
+const some = (text: string | null) => {
+  const t = text?.trim() ?? '';
+  return t === '' || t === 'ไม่มี' ? null : t;
+};
 
 /**
  * The made-up data, kept in memory: what is saved is gone on reload.
@@ -156,8 +161,8 @@ export function mockSource(map: MapData, who: () => string = () => 'ผู้ใ
         sex: m.sex,
         birth_year,
         age: !m.age_changed ? (before?.age ?? null) : birth_year !== null ? thisYear - birth_year : m.age,
-        chronic_disease: m.chronic_disease?.trim() || null,
-        disability: m.disability?.trim() || null,
+        chronic_disease: some(m.chronic_disease),
+        disability: some(m.disability),
       };
     });
 

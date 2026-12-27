@@ -112,6 +112,44 @@ describe('the form', () => {
     expect(f.page.button('บันทึก')!.disabled).toBe(false);
   });
 
+  it('locks the fields while a save is on its way, and opens them again if it fails', async () => {
+    let fail = (_e: Error) => {};
+    const f = await form(backend({ save: () => new Promise<Household>((_, reject) => (fail = reject)) }).source);
+    const locked = () => {
+      for (let node = f.page.fields('name')[0].parent; node; node = node.parent) if (node.disabled) return true;
+      return false;
+    };
+    expect(locked()).toBe(false);
+    f.page.press('บันทึก');
+    expect(locked()).toBe(true);
+    fail(new Error('lost'));
+    await wait();
+    expect(locked()).toBe(false);
+  });
+
+  it('can load the house types again without losing what was typed', async () => {
+    let tries = 0;
+    const source = backend({
+      houseTypes: async () => (tries++ ? ['บ้านเดี่ยว'] : Promise.reject(new Error('offline'))),
+    }).source;
+    const f = await form(source, bare, empty());
+    f.page.enter('name', 'สมมติ สอง');
+    expect(f.page.textContent).toContain('โหลดประเภทบ้านไม่ได้');
+    f.page.press('ลองใหม่');
+    await wait();
+    expect(f.page.textContent).not.toContain('โหลดประเภทบ้านไม่ได้');
+    expect(f.page.fields('houseType')[0].textContent).toContain('บ้านเดี่ยว');
+    expect(f.page.fields('name')[0].value).toBe('สมมติ สอง');
+  });
+
+  it('pressing save asks for the house types again if they never came', async () => {
+    let tries = 0;
+    const f = await form(backend({ houseTypes: async () => (tries++, Promise.reject(new Error('offline'))) }).source, bare, empty());
+    f.page.press('บันทึก');
+    await wait();
+    expect(tries).toBe(2);
+  });
+
   it('shows what is missing and sends nothing', async () => {
     const b = backend();
     const f = await form(b.source);

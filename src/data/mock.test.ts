@@ -157,6 +157,15 @@ describe('saving in the made-up data', () => {
     expect(out.members.map((m) => m.age)).toEqual(home.members.slice(0, -1).map((m) => m.age));
   });
 
+  it('takes ไม่มี as nothing', async () => {
+    const s = mockSource(map);
+    const sent = input(await filled(s));
+    sent.members[0].chronic_disease = 'ไม่มี';
+    sent.members[0].disability = ' ไม่มี ';
+    const [first] = (await s.save(sent)).members;
+    expect([first.chronic_disease, first.disability]).toEqual([null, null]);
+  });
+
   it('an old version conflicts', async () => {
     const s = mockSource(map);
     const home = await filled(s);

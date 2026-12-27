@@ -267,6 +267,24 @@ describe('save_household', () => {
     });
   });
 
+  it('takes ไม่มี as nothing', async () => {
+    const h = await open('h001');
+    const out = await again(h, {
+      members: [kept(h.members[0], { chronic_disease: ' ไม่มี ', disability: 'ไม่มี' }), kept(h.members[1])],
+    });
+    expect(out.members[0]).toMatchObject({ chronic_disease: null, disability: null });
+  });
+
+  it('does not move a house into a household that got members after the check', async () => {
+    // as if the other household's first member was saved between the check and its lock
+    await t.db.exec(`create or replace function app.number_use(p_house_id text, p_own uuid, p_no text, p_has_members boolean)
+      returns jsonb language sql stable set search_path = '' as $$ select '{"used": true, "can_share": true}'::jsonb $$`);
+    await expect(save({ house: 'h004', no: '1', share: true, members: [added('สมมติ')] })).rejects.toMatchObject({
+      message: 'cannot_share',
+    });
+    expect(await count('members')).toBe(3);
+  });
+
   it('writes one change_log row with the old and new data', async () => {
     const h = await open('h001');
     await again(h, { members: [kept(h.members[1])], removed: [{ id: h.members[0].id, reason: 'died' }] });

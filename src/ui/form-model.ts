@@ -32,7 +32,9 @@ const split = (text: string) => text.split(',').map((s) => s.trim()).filter(Bool
 /** Typed text as it is stored: no control characters, no outer spaces. */
 const clean = (text: string) => text.replace(/[\t\r\n]+/g, ' ').replace(/[\u0000-\u001f\u007f]/g, '').trim();
 const digits = (text: string) => text.trim().replace(/[๐-๙]/g, (d) => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(d)));
-const diseaseText = (m: DraftMember) => [...m.diseases, ...split(clean(m.otherDisease))].join(', ');
+/** "ไม่มี" means there is none, as the import of the old file read it (PLAN.md 5.5). */
+const some = (text: string) => (text === 'ไม่มี' ? '' : text);
+const diseaseText = (m: DraftMember) => [...m.diseases, ...split(clean(m.otherDisease)).filter(some)].join(', ');
 
 export function draftFrom(h: Household): Draft {
   return {
@@ -125,7 +127,7 @@ export function toSave(h: Household, d: Draft, share: boolean | null): SaveInput
       age: age ? Number(age) : null,
       birth_year: year ? Number(year) - BE : null,
       chronic_disease: diseaseText(m) || null,
-      disability: clean(m.disability) || null,
+      disability: some(clean(m.disability)) || null,
     });
   }
   return {

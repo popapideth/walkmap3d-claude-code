@@ -24,6 +24,8 @@ export function createHouseForm(
   let share = false;
 
   const element = el('div', 'house-form');
+  /** Everything that can be typed in or pressed, but the two buttons at the foot: locked while a save runs. */
+  const body = el('fieldset', 'body-fields');
 
   const button = (className: string, text: string, run: () => void) => {
     const b = el('button', className, text);
@@ -59,6 +61,8 @@ export function createHouseForm(
   const foot = el('div', 'foot');
   foot.append(button('cancel', 'ยกเลิก', () => on.cancel()), save);
   let confirmChoice: HTMLButtonElement | null = null;
+  /** Under the type box: that its choices could not be loaded, and a way to try again. */
+  const typeNote = el('div');
 
   /** A change makes an answer about the number out of date. */
   function forgetChoice() {
@@ -212,7 +216,7 @@ export function createHouseForm(
       no.placeholder = 'เว้นว่างได้ เช่น 99/1';
       parts.push(field('บ้านเลขที่', no), ...problem(0, 'house_no'));
     }
-    parts.push(field('ประเภทบ้าน', typeSelect()), ...problem(0, 'house_type'));
+    parts.push(field('ประเภทบ้าน', typeSelect()), typeNote, ...problem(0, 'house_type'));
     parts.push(...draft.members.map(card));
     parts.push(
       button('add', '＋ เพิ่มสมาชิก', () => {
@@ -222,11 +226,13 @@ export function createHouseForm(
       }),
       ...problem(0, 'members'),
     );
-    element.replaceChildren(...parts, say, choice, foot);
+    body.replaceChildren(...parts, say, choice);
+    element.replaceChildren(body, foot);
   }
 
   function waiting(yes: boolean) {
     busy = yes;
+    body.disabled = yes;
     save.disabled = yes;
     save.textContent = yes ? 'กำลังบันทึก...' : 'บันทึก';
     if (confirmChoice) confirmChoice.disabled = yes;
@@ -261,6 +267,7 @@ export function createHouseForm(
     if (busy) return;
     waiting(true);
     say.textContent = '';
+    if (!types.length) loadTypes();
     problems = check(opened, draft, new Date().getFullYear() + 543);
     leaving = null;
     draw();
@@ -309,9 +316,11 @@ export function createHouseForm(
     source.houseTypes().then(
       (list) => {
         types = list;
+        typeNote.replaceChildren();
         if (typeBox) fillTypes(typeBox);
       },
-      () => (say.textContent = 'โหลดประเภทบ้านไม่ได้ ปิดแล้วเปิดฟอร์มใหม่'),
+      // said in place: nothing typed is redrawn or lost
+      () => typeNote.replaceChildren(el('p', 'problem', 'โหลดประเภทบ้านไม่ได้'), button('retry', 'ลองใหม่', loadTypes)),
     );
   }
 

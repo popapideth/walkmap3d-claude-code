@@ -68,6 +68,15 @@ npm run db:import -- private/ชื่อไฟล์.xlsx
    npm run db:backup
    ```
    ต้องขึ้นว่าสำรองแล้ว พร้อมจำนวนครัวเรือน บ้าน และสมาชิก ไฟล์อยู่ใน `private/` ห้ามส่งให้ใคร
+   แล้วเช็กใน SQL Editor ว่าไม่มีข้อมูลเดิมที่ยาวเกินกว่าที่ฟอร์มรับ (ได้แค่ตัวเลข ไม่มีชื่อ) **ทุกช่องต้องเป็น 0** ถ้าไม่เป็น 0 ให้บอก Claude
+   ```sql
+   select count(*) filter (where char_length(full_name) > 100) as long_name,
+          count(*) filter (where char_length(chronic_disease) > 200) as long_disease,
+          count(*) filter (where char_length(disability) > 100) as long_disability,
+          (select count(*) from (select 1 from public.members where removed_at is null
+             group by household_id having count(*) > 30) big) as over_30_members
+   from public.members where removed_at is null;
+   ```
 2. SQL Editor: วางไฟล์ `supabase/phase5.sql` ทั้งไฟล์ แล้วกด **Run** ต้องขึ้น Success
 3. SQL Editor: วางไฟล์ `supabase/phase5-cron.sql` แล้วกด **Run**
 4. เช็กว่ามีงานตั้งเวลา: รันคำสั่งนี้ ต้องเห็นหนึ่งแถวชื่อ `purge-logs`
