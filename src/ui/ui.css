@@ -76,6 +76,52 @@
 }
 .house-window .note { color: #92400e; }
 .house-window .note:empty { display: none; }
+/* The form, in the same window. */
+.house-window .updated { color: #5b7690; font-size: 13px; text-align: center; }
+.house-form { padding: 6px 12px 0; }
+.house-form .field { display: block; margin-bottom: 8px; font-weight: 700; }
+.house-form input:not([type='radio']), .house-form select {
+  display: block; box-sizing: border-box; width: 100%; min-width: 0; height: 46px; margin-top: 2px; padding: 0 12px;
+  border: 1px solid #b9cbe0; border-radius: 10px; background: #fff; color: inherit; font: inherit; font-size: 16px; /* 16px: phones do not zoom in */
+}
+.house-form .card { min-width: 0; margin: 0 0 10px; padding: 8px 10px 4px; border: 1px solid #cfdff0; border-radius: 14px; background: #eef5fe; }
+.house-form .card.gone { opacity: 0.6; }
+.house-form .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.house-form button { min-height: 40px; padding: 0 14px; border: 1px solid #1769c2; border-radius: 10px; background: #fff; color: #1769c2; font: inherit; font-weight: 700; cursor: pointer; }
+.house-form .take-out { border-color: #b91c1c; color: #b91c1c; }
+.house-form .why { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; padding: 8px; border-radius: 10px; background: #fef3c7; }
+.house-form .why span { width: 100%; font-weight: 700; }
+.house-form .sex { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-weight: 700; }
+.house-form .pick { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 8px; font-weight: 400; cursor: pointer; }
+.house-form .pick input { width: 20px; height: 20px; margin: 0; }
+.house-form .ages { display: flex; align-items: flex-end; gap: 8px; }
+.house-form .ages .field { flex: 1; min-width: 0; }
+.house-form .ages .or { padding-bottom: 20px; }
+.house-form .diseases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.house-form .diseases span { width: 100%; font-weight: 700; }
+.house-form .chip { border-color: #b9cbe0; border-radius: 99px; color: #16325c; font-weight: 400; }
+.house-form .chip[aria-pressed='true'] { border-color: #1769c2; background: #1769c2; color: #fff; }
+.house-form .add { width: 100%; margin-bottom: 8px; }
+.house-form .problem, .house-form .say { color: #b91c1c; font-weight: 700; }
+.house-form .say:empty { display: none; }
+.house-form .used-number { margin-bottom: 8px; padding: 10px; border-radius: 12px; background: #fef3c7; }
+.house-form .used-number[hidden] { display: none; }
+.house-form .used-number > p:first-child { font-weight: 700; }
+.house-form .confirm { width: 100%; margin-top: 6px; background: #1769c2; color: #fff; }
+/* the two buttons stay at the bottom while the form scrolls */
+.house-form .foot { position: sticky; bottom: 0; display: flex; gap: 8px; margin: 0 -12px; padding: 10px 12px; border-top: 1px solid #dbe7f5; background: #fff; }
+.house-form .foot button { flex: 1; min-height: 46px; }
+.house-form .foot .save { background: #1769c2; color: #fff; }
+.house-form button:disabled { opacity: 0.6; }
+select:focus-visible { outline: 3px solid #0b63c5; outline-offset: 2px; }
+/* Phones: the form fills the screen, above the keyboard (--keys, search-box.ts). */
+@media (max-width: 700px), (max-height: 499px) {
+  .house-window.editing {
+    top: 0; right: 0; bottom: var(--keys, 0px); left: 0; z-index: 5; width: auto; height: auto; max-height: none;
+    translate: none; zoom: 1; border-radius: 0;
+  }
+}
+
 .badge { display: inline-block; margin: 0 0 8px; padding: 1px 10px; border-radius: 99px; background: #fef3c7; color: #92400e; font-size: 13px; font-weight: 700; }
 button:focus-visible, input:focus-visible { outline: 3px solid #0b63c5; outline-offset: 2px; }
 

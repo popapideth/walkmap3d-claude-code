@@ -1,13 +1,15 @@
 /** The window for one house (PLAN.md section 6). */
 import { errorText, needsLogin } from '../data/errors.ts';
-import type { DataSource, Household, Member } from '../data/types.ts';
+import type { Backend, Household, Member } from '../data/types.ts';
 import type { MapData } from '../map/types.ts';
 import { houseAnchors, type Anchor } from './anchors.ts';
 import { LEGEND } from './chrome.ts';
 import { windowScale } from './scale.ts';
 import { CARD, cardLeft } from './search-box.ts';
 import { el, latest } from './dom.ts';
+import { createHouseForm } from './house-form.ts';
 import { icon, type IconName } from './icons.ts';
+import { createToast } from './toast.ts';
 
 const SEX = { male: 'ชาย', female: 'หญิง' };
 const ICON: Record<'male' | 'female', IconName> = { male: 'man', female: 'woman' };
@@ -39,16 +41,30 @@ export function windowText(house: Anchor, data: Household, sharedCount: number) 
     count: data.members.length,
     empty: data.household_id === null ? 'ยังไม่มีข้อมูล' : null,
     members: data.members.map(memberText),
+    updated:
+      data.updated_at && data.updated_by_name
+        ? `แก้ล่าสุดโดย ${data.updated_by_name} เมื่อ ${new Date(data.updated_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}`
+        : null,
   };
 }
 
-export function createHouseWindow(root: HTMLElement, source: DataSource, map: MapData, onClose: () => void, onLogin: () => void) {
+export function createHouseWindow(
+  root: HTMLElement,
+  source: Backend,
+  map: MapData,
+  onClose: () => void,
+  onLogin: () => void,
+  onSaved: (h: Household) => void,
+) {
   const anchors = new Map(houseAnchors(map).map((a) => [a.id, a]));
   const panel = el('section', 'house-window');
   panel.hidden = true;
   panel.setAttribute('aria-live', 'polite');
   root.append(panel);
   let current: Anchor | null = null;
+  /** The form that is open in place of the view. */
+  let form: ReturnType<typeof createHouseForm> | null = null;
+  const toast = createToast(root);
 
   const button = (className: string, text: string, run: () => void) => {
     const b = el('button', className, text);
@@ -64,6 +80,8 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
 
   const close = () => {
     current = null;
+    form = null;
+    panel.classList.remove('editing');
     panel.hidden = true;
     panel.replaceChildren(); // names do not stay behind in the page
   };
@@ -72,17 +90,52 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
     onClose();
   };
 
+  /** True when nothing typed would be lost, or the user says it may be. */
+  const canLeave = () => !form?.dirty() || confirm('ยังไม่ได้บันทึก ทิ้งสิ่งที่กรอกไหม');
+  const leave = () => {
+    if (canLeave()) dismiss();
+  };
+
   const head = (house: Anchor, title: string) => {
-    const x = button('close', '✕', dismiss);
+    const x = button('close', '✕', leave);
     x.setAttribute('aria-label', 'ปิด');
     const node = el('div', 'head');
     node.append(row('name', house.type, title), x);
     return node;
   };
 
+  const edit = (house: Anchor, data: Household) => {
+    load.cancel();
+    const made = createHouseForm(house, data, source, {
+      saved(h) {
+        // the map and the summary follow even if the form has been left meanwhile
+        onSaved(h);
+        toast('บันทึกแล้ว', 'good');
+        if (form !== made) return;
+        form = null;
+        panel.classList.remove('editing');
+        show(h);
+        panel.scrollTop = 0;
+      },
+      cancel() {
+        if (!canLeave()) return;
+        form = null;
+        panel.classList.remove('editing');
+        show(data);
+        load(house.id); // somebody may have saved meanwhile
+      },
+    });
+    form = made;
+    const number = data.house_no ?? house.no;
+    const title = `กำลัง${data.household_id === null ? 'เพิ่ม' : 'แก้'}: ${number === null ? 'บ้านไม่มีเลขที่' : `บ้านเลขที่ ${number}`}`;
+    panel.classList.add('editing');
+    panel.replaceChildren(head(house, title), made.element);
+    panel.scrollTop = 0;
+  };
+
   const show = (data: Household) => {
     const house = current;
-    if (!house || house.id !== data.house_id) return;
+    if (!house || house.id !== data.house_id || form) return;
     const shared = house.no === null ? 0 : [...anchors.values()].filter((a) => a.no === house.no).length;
     const text = windowText(house, data, shared);
     const body = el('div', 'body');
@@ -90,10 +143,8 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
     kinds.append(...text.kinds.map((k) => row('kind', k.icon, k.label)));
     body.append(...(text.kinds.length ? [kinds] : []), ...text.notes.map((n) => el('p', 'note', n)), ...(source.fake ? [el('p', 'badge', 'ข้อมูลสมมติ')] : []));
 
-    const say = el('p', 'note');
-    const later = () => (say.textContent = 'ยังใช้ไม่ได้ จะทำในเฟส 5');
     if (text.empty) {
-      body.append(el('p', 'empty', text.empty), button('action', '＋ เพิ่มข้อมูล', later), say);
+      body.append(el('p', 'empty', text.empty), button('action', '＋ เพิ่มข้อมูล', () => edit(house, data)));
     } else {
       body.append(row('count', 'people', 'จำนวนสมาชิกในครัวเรือน'), el('p', 'total', `${text.count} คน`), row('members', 'people', 'สมาชิกในครัวเรือน'));
       const cards = text.members.map((m) => {
@@ -113,7 +164,7 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
         more.append(icon('chart'), el('span', '', 'ดูข้อมูลเพิ่มเติม'), el('span', '', '›'));
         body.append(more);
       }
-      body.append(button('edit', '✎ แก้ไขข้อมูล', later), say);
+      body.append(...(text.updated ? [el('p', 'updated', text.updated)] : []), button('edit', '✎ แก้ไขข้อมูล', () => edit(house, data)));
     }
     panel.replaceChildren(head(house, text.title), body);
   };
@@ -121,7 +172,7 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
   const titleOf = (house: Anchor) => windowText(house, { members: [] } as unknown as Household, 0).title;
 
   const load = latest((id: string) => source.household(id), show, (e) => {
-    if (!current) return;
+    if (!current || form) return;
     const id = current.id;
     const body = el('div', 'body');
     if (needsLogin(e)) {
@@ -137,13 +188,16 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
   const wait = (house: Anchor) => panel.replaceChildren(head(house, titleOf(house)), el('p', 'body', 'กำลังโหลด...'));
 
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && current) dismiss();
+    if (e.key === 'Escape' && current) leave();
   });
 
   return {
     open(id: string) {
       const house = anchors.get(id);
-      if (!house) return;
+      // what is being typed stays; whoever opens another house asks canLeave() first
+      if (!house || (form && current?.id === id)) return;
+      form = null;
+      panel.classList.remove('editing');
       current = house;
       wait(house);
       panel.scrollTop = 0;
@@ -151,9 +205,16 @@ export function createHouseWindow(root: HTMLElement, source: DataSource, map: Ma
       load(id);
     },
     close,
+    editing: () => form !== null,
+    canLeave,
+    /** A number was given: the house is named by it from now on. */
+    setNumber(id: string, no: string) {
+      const house = anchors.get(id);
+      if (house) house.no = no;
+    },
     /** The login changed: ask for the open house again. */
     reload() {
-      if (!current) return;
+      if (!current || form) return;
       wait(current);
       load(current.id);
     },

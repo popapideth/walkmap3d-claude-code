@@ -113,7 +113,7 @@ function start(renderer: THREE.WebGLRenderer, map: MapData, source: Backend) {
   const houseWindow = createHouseWindow(document.body, source, drawn, () => {
     select(null);
     searchBox.restore();
-  }, () => account.ask());
+  }, () => account.ask(), () => {});
   /** Open a house and bring it to the middle of what its window leaves free. */
   const go = (id: string) => {
     const a = anchors.find((x) => x.id === id);
