@@ -151,6 +151,19 @@ type SearchHit = {
 - รวมครัวเรือนแล้ว คนที่ถูกนำออกไปก่อนหน้าย้ายตามไปครัวเรือนที่เหลือด้วย
 - ตั้งแต่เฟส 5 บ้านเลขเดียวกันอาจเป็นคนละครัวเรือน (เลขที่ อสม. ใส่เอง) ข้อที่ว่า "หน้าเว็บรวมผลที่ `house_no` เหมือนกันเป็นครัวเรือนเดียว" ไม่ใช้แล้ว หน้าเว็บแสดงหนึ่งแถวต่อบ้านหนึ่งหลัง
 
+### เพิ่มในเฟส 5 รอบสอง (`supabase/phase5-admin.sql`)
+ทุกฟังก์ชันเรียกได้เฉพาะ `admin` ที่ active คนอื่นที่ล็อกอินได้ `42501` + `not_admin` (ไม่ทำให้หลุดล็อกอิน)
+
+| ฟังก์ชัน | คืนอะไร |
+|---|---|
+| `admin_house(p_house_id)` | `{house_id, version, added_no, removed: [{id, full_name, reason}], split_houses: [{house_id, house_no}]}` ถ้ามีชื่อคนที่นำออก จด `access_log` |
+| `admin_restore(p_house_id, p_version, p_member_id)` | รูปเดียวกับ `open_household` |
+| `admin_change_number(p_house_id, p_version, p_new_no, p_confirm_used)` | รูปเดียวกับ `open_household` (`p_new_no` เป็น null = ลบเลข) |
+| `admin_split(p_house_id, p_version, p_leaving_house_id, p_member_ids)` | รูปเดียวกับ `open_household` ของบ้านที่เปิดอยู่ |
+| `admin_export()` | `[{house_no, house_type, seq, full_name, sex, age, chronic_disease, disability}]` เฉพาะคนที่ยังอยู่ จด `change_log` |
+
+- ข้อความ error: `version_conflict`, `members_mismatch`, `too_many_members`, `number_fixed`, `split_first`, `number_taken`, `nothing_to_save`, `invalid:house_no:0`, `not_shared`, `house_not_found` นอกนั้น `save_failed` (detail = SQLSTATE)
+
 ## 5. ตารางและการนำเข้า
 ตารางตาม PLAN.md ข้อ 5.4 ครบทุกคอลัมน์ (รวม `version`, `removed_at` ที่เฟส 5 จะใช้) เปิด RLS ทุกตาราง
 
