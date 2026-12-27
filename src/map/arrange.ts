@@ -119,19 +119,31 @@ export const roadRoom = (h: House, width: number, nx: number, ny: number) =>
 /** Works on drawn (stretched) positions; `roads` and `bank` are already drawn positions. */
 function settle(houses: House[], roads: Road[], bank: XY[]) {
   const moving = houses.filter((h) => h.u > FROM_U && h.v < ROAD_V);
+  // each stretch with the box a house has to be in to be pushed by it: most are not
+  const stretches = roads.flatMap((r) => r.points.slice(1).map((b, i) => {
+    const a = r.points[i];
+    const reach = r.width / 2 + 12.5 + HALF_DEPTH + 1; // the most roadRoom can ask for
+    return { a, b, width: r.width,
+      left: Math.min(a[0], b[0]) - reach, right: Math.max(a[0], b[0]) + reach,
+      top: Math.min(a[1], b[1]) - reach, bottom: Math.max(a[1], b[1]) + reach };
+  }));
   const offRoads = () => {
     for (const h of moving) {
-      for (const r of roads) {
-        for (let i = 1; i < r.points.length; i++) {
-          const { d, nx, ny } = fromSegment([h.u, h.v], r.points[i - 1], r.points[i]);
-          const push = roadRoom(h, r.width, nx, ny) - d;
-          if (push > 0) [h.u, h.v] = [h.u + nx * push, h.v + ny * push];
-        }
+      for (const s of stretches) {
+        if (h.u < s.left || h.u > s.right || h.v < s.top || h.v > s.bottom) continue;
+        const { d, nx, ny } = fromSegment([h.u, h.v], s.a, s.b);
+        const push = roadRoom(h, s.width, nx, ny) - d;
+        if (push > 0) [h.u, h.v] = [h.u + nx * push, h.v + ny * push];
       }
       h.v = Math.max(h.v, along(bank, h.u) + HALF_DEPTH + 2);
     }
   };
+  let before = '';
   for (let pass = 0; pass < 300; pass++) {
+    // a pass that left every house where the one before did means the rest would too
+    const now = moving.map((h) => `${h.u},${h.v}`).join();
+    if (now === before) break;
+    before = now;
     offRoads();
     for (const a of moving) {
       for (const b of houses) {
@@ -315,7 +327,16 @@ export function arrangedPoint(source: MapData) {
   return (p: XY): XY => place(placePoint(p));
 }
 
+/** The page and the 3D scene ask for the same map: it is worked out once. */
+const arranged = new WeakMap<MapData, MapData>();
+
 export function arrange(source: MapData): MapData {
+  const done = arranged.get(source) ?? layOut(source);
+  arranged.set(source, done);
+  return done;
+}
+
+function layOut(source: MapData): MapData {
   const map = spreadEast(source);
   const river = riverRoad(map);
   const place = placer(map);

@@ -36,3 +36,17 @@ describe('the top of the block between soi 7 and soi 8', () => {
     expect(Math.min(...road.points.map(([u]) => u))).toBeLessThan(200);
   });
 });
+
+describe('arranging the same map again', () => {
+  // the page and the 3D scene both ask for it: a phone must not work it out twice
+  it('hands back what was worked out before', () => {
+    expect(arrange(data as unknown as MapData)).toBe(out);
+  });
+
+  it('works out another map object afresh', () => {
+    const copy = structuredClone(data) as unknown as MapData;
+    const again = arrange(copy);
+    expect(again).not.toBe(out);
+    expect(again).toEqual(out);
+  });
+});
