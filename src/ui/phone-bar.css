@@ -1,32 +1,42 @@
 /*
- * TRIAL (phase 6): on an upright phone the four buttons stand in a row at the bottom.
- * While the search box or a house window is open the row is away: the home button goes back to the
+ * TRIAL (phase 6): on an upright phone the four buttons stand in one bar at the bottom:
+ * summary, home, search, log in (the user's order).
+ * While the search box or a house window is open the bar is away: the home button goes back to the
  * top right, and the summary and log in buttons wait. To drop the trial, remove this file's link.
  */
 @media (max-width: 700px) {
-  :root { --bar-w: calc((100vw - 34px) / 4); --bar-top: calc(72px + env(safe-area-inset-bottom)); }
+  :root { --bar-w: calc((100vw - 24px) / 4); --bar-top: calc(76px + env(safe-area-inset-bottom)); }
+
+  /* the bar itself: one box under the four buttons */
+  body:not(:has(.search.open, .house-window:not([hidden])))::before {
+    content: ''; position: fixed; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); left: 8px; z-index: 2;
+    height: 60px; border: 1px solid #b9cbe0; border-radius: 16px; background: #fff; box-shadow: 0 2px 10px #0003;
+  }
+  /* the search button lives in the left column, which has to stand over the bar with it */
+  body:not(:has(.search.open, .house-window:not([hidden]))) #left { z-index: 3; }
 
   body:not(:has(.search.open, .house-window:not([hidden]))) :is(.search-open, #home, .summary-button, .account) {
-    position: fixed; top: auto; right: auto; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 3;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    width: var(--bar-w); height: 56px; min-height: 0; margin: 0; padding: 0; zoom: 1;
-    border: 0; border-radius: 14px; background: #fff; box-shadow: 0 2px 8px #0003;
+    position: fixed; top: auto; right: auto; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 3;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    width: var(--bar-w); height: 52px; min-height: 0; margin: 0; padding: 0; zoom: 1;
+    border: 0; border-radius: 12px; background: none; box-shadow: none;
     color: #1769c2; font: inherit; font-size: clamp(11.5px, 3.3vw, 13.5px); font-weight: 700; line-height: 1.2; white-space: nowrap;
   }
-  body:not(:has(.search.open, .house-window:not([hidden]))) .search-open { left: 8px; }
-  body:not(:has(.search.open, .house-window:not([hidden]))) #home { left: calc(14px + var(--bar-w)); }
-  body:not(:has(.search.open, .house-window:not([hidden]))) .summary-button { left: calc(20px + 2 * var(--bar-w)); }
-  body:not(:has(.search.open, .house-window:not([hidden]))) .account { left: calc(26px + 3 * var(--bar-w)); }
+  body:not(:has(.search.open, .house-window:not([hidden]))) .summary-button { left: 12px; }
+  body:not(:has(.search.open, .house-window:not([hidden]))) #home { left: calc(12px + var(--bar-w)); }
+  body:not(:has(.search.open, .house-window:not([hidden]))) .search-open { left: calc(12px + 2 * var(--bar-w)); }
+  body:not(:has(.search.open, .house-window:not([hidden]))) .account { left: calc(12px + 3 * var(--bar-w)); }
 
-  /* a picture over each word */
-  body:not(:has(.search.open, .house-window:not([hidden]))) .search-open .icon { width: 22px; height: 22px; }
-  body:not(:has(.search.open, .house-window:not([hidden]))) #home svg { width: 22px; height: 22px; }
-  body:not(:has(.search.open, .house-window:not([hidden]))) #home::after { content: 'ภาพรวม'; }
-  body:not(:has(.search.open, .house-window:not([hidden]))) :is(.summary-button, .account)::before {
-    content: ''; width: 22px; height: 22px; background: currentColor; mask: var(--picture) center / contain no-repeat;
+  /* line pictures over the words, in place of the buttons' own */
+  body:not(:has(.search.open, .house-window:not([hidden]))) :is(.search-open .icon, #home svg) { display: none; }
+  body:not(:has(.search.open, .house-window:not([hidden]))) :is(.search-open, #home, .summary-button, .account)::before {
+    content: ''; width: 24px; height: 24px; background: currentColor; mask: var(--picture) center / contain no-repeat;
   }
-  .summary-button { --picture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11 2a10 10 0 1 0 11 11H11z'/%3E%3Cpath d='M14 2v8h8a9 9 0 0 0-8-8z'/%3E%3C/svg%3E"); }
-  .account { --picture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7' r='5'/%3E%3Cpath d='M2 22c0-5 4-8 10-8s10 3 10 8z'/%3E%3C/svg%3E"); }
+  body:not(:has(.search.open, .house-window:not([hidden]))) #home::after { content: 'ภาพรวม'; }
+  .summary-button { --picture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 3a9 9 0 1 0 10 10H11z'/%3E%3Cpath d='M15 3.5V9h5.5A7 7 0 0 0 15 3.5z'/%3E%3C/svg%3E"); }
+  #home { --picture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6'/%3E%3C/svg%3E"); }
+  .search-open { --picture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15.5 15.5L21 21'/%3E%3C/svg%3E"); }
+  .account { --picture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3Cpath d='M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2'/%3E%3C/svg%3E"); }
 
   /* the compass moves up into the room the home button leaves */
   body:not(:has(.search.open, .house-window:not([hidden]))) #compass { top: calc(16px + env(safe-area-inset-top)); }
@@ -34,15 +44,14 @@
   /* while something is open, the right column stays clear */
   body:has(.search.open, .house-window:not([hidden])) :is(.summary-button, .account) { display: none; }
 
-  /* the open summary comes up from the bottom, over the row */
+  /* the open summary comes up from the bottom, over the bar */
   .summary {
     top: auto; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); left: 8px; z-index: 4;
     width: auto; max-width: none; zoom: 1;
   }
 
-  /* what stood at the bottom stands on the row */
-  body:not(:has(.search.open, .house-window:not([hidden]))) .roofs { bottom: var(--bar-top); }
-  body:not(:has(.search.open, .house-window:not([hidden]))) .export { bottom: var(--bar-top); }
+  /* what stood at the bottom stands on the bar */
+  body:not(:has(.search.open, .house-window:not([hidden]))) :is(.roofs, .export) { bottom: var(--bar-top); }
   body:not(:has(.search.open, .house-window:not([hidden]))) .off-screen { bottom: calc(var(--bar-top) + 76px); }
   body:not(:has(.search.open, .house-window:not([hidden]))) #left { bottom: calc(var(--bar-top) + 76px); }
   #dev { bottom: calc(var(--bar-top) + 76px); }
