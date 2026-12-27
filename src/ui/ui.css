@@ -118,11 +118,12 @@
 .house-form .foot .save { background: #1769c2; color: #fff; }
 .house-form button:disabled { opacity: 0.6; }
 select:focus-visible { outline: 3px solid #0b63c5; outline-offset: 2px; }
-/* Phones: the form fills the screen, above the keyboard (--keys, search-box.ts). */
+/* Phones: the form fills what can be seen above the keyboard (--keys, --seen-top, search-box.ts). */
 @media (max-width: 700px), (max-height: 499px) {
   .house-window.editing {
-    top: 0; right: 0; bottom: var(--keys, 0px); left: 0; z-index: 5; width: auto; height: auto; max-height: none;
+    top: var(--seen-top, 0px); right: 0; bottom: var(--keys, 0px); left: 0; z-index: 5; width: auto; height: auto; max-height: none;
     translate: none; zoom: 1; border-radius: 0;
+    scroll-padding: 72px 0 80px; /* a field moved to is not left under the title or the two buttons */
   }
 }
 

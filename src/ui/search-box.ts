@@ -65,6 +65,28 @@ export const listCovers = (height: number) => Math.round(height * 0.42);
 /** How much of the page's bottom the on-screen keyboard hides; `shown` and `top` are the visual viewport's. */
 export const keyboardHeight = (page: number, shown: number, top: number) => Math.max(0, Math.round(page - shown - top));
 
+/**
+ * Keeps --keys and --seen-top to the part of the page that can be seen: the keyboard covers its bottom,
+ * and the browser may slide it up or down. A field of the form that the keyboard came up over is brought back.
+ */
+export function followKeyboard(
+  view: Pick<VisualViewport, 'height' | 'offsetTop'> & { addEventListener(type: 'resize' | 'scroll', fn: () => void): void },
+  style: Pick<CSSStyleDeclaration, 'setProperty'>,
+  page: () => number,
+  typing: () => Pick<Element, 'closest' | 'scrollIntoView'> | null,
+) {
+  const measure = () => {
+    style.setProperty('--keys', `${keyboardHeight(page(), view.height, view.offsetTop)}px`);
+    style.setProperty('--seen-top', `${Math.round(view.offsetTop)}px`);
+  };
+  view.addEventListener('scroll', measure);
+  view.addEventListener('resize', () => {
+    measure();
+    const field = typing();
+    if (field?.closest('.house-form')) field.scrollIntoView({ block: 'center' });
+  });
+}
+
 type Handlers = {
   /** The search button of a phone was pressed. */
   opened(): void;
@@ -229,10 +251,9 @@ export function createSearchBox(root: HTMLElement, run: (q: string) => Promise<H
   // pressing in the list leaves the keyboard up, or the list would move from under the finger
   results.addEventListener('mousedown', (e) => e.preventDefault());
   // a list at the bottom rides on top of the keyboard while one is up
-  const seen = window.visualViewport;
-  seen?.addEventListener('resize', () => {
-    document.documentElement.style.setProperty('--keys', `${keyboardHeight(innerHeight, seen.height, seen.offsetTop)}px`);
-  });
+  if (window.visualViewport) {
+    followKeyboard(window.visualViewport, document.documentElement.style, () => innerHeight, () => document.activeElement);
+  }
   input.addEventListener('input', () => {
     clearTimeout(timer);
     const q = input.value.trim();

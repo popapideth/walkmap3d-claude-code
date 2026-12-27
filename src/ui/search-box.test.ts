@@ -6,7 +6,7 @@ import type { MapData } from '../map/types.ts';
 import { houseView } from './fit.ts';
 import { flyTo, houseAnchors, screenBox } from './anchors.ts';
 import { windowScale } from './scale.ts';
-import { CARD, cardLeft, dropsSearch, focusFor, listCovers, keyboardHeight, nextStep, selectZoom } from './search-box.ts';
+import { CARD, cardLeft, dropsSearch, focusFor, followKeyboard, listCovers, keyboardHeight, nextStep, selectZoom } from './search-box.ts';
 
 const anchors = houseAnchors(arrange(data as unknown as MapData));
 
@@ -108,5 +108,43 @@ describe('the list of several houses on a phone', () => {
     expect(keyboardHeight(812, 500, 0)).toBe(312);
     expect(keyboardHeight(812, 812, 0)).toBe(0);
     expect(keyboardHeight(812, 500, 320)).toBe(0); // the page scrolled up past the keyboard
+  });
+});
+
+describe('following the on-screen keyboard', () => {
+  const setup = (inForm: boolean) => {
+    const on: Record<string, () => void> = {};
+    const view = { height: 800, offsetTop: 0, addEventListener: (type: string, fn: () => void) => (on[type] = fn) };
+    const vars: Record<string, string> = {};
+    let brought = 0;
+    const field = { closest: () => (inForm ? {} : null), scrollIntoView: () => brought++ };
+    followKeyboard(view, { setProperty: (name, value) => (vars[name] = value ?? '') }, () => 800, () => field);
+    const change = (type: 'resize' | 'scroll', height: number, offsetTop: number) => {
+      Object.assign(view, { height, offsetTop });
+      on[type]();
+    };
+    return { vars, change, brought: () => brought };
+  };
+
+  it('knows the part of the page that can be seen, also when the browser slides it', () => {
+    const k = setup(true);
+    k.change('resize', 500, 0);
+    expect(k.vars).toEqual({ '--keys': '300px', '--seen-top': '0px' });
+    k.change('scroll', 500, 120);
+    expect(k.vars).toEqual({ '--keys': '180px', '--seen-top': '120px' });
+  });
+
+  it('brings the field being typed in back into view when the keyboard comes up', () => {
+    const k = setup(true);
+    k.change('resize', 500, 0);
+    expect(k.brought()).toBe(1);
+    k.change('scroll', 500, 40); // the user's own sliding is left alone
+    expect(k.brought()).toBe(1);
+  });
+
+  it('leaves what is outside the form where it is', () => {
+    const k = setup(false);
+    k.change('resize', 500, 0);
+    expect(k.brought()).toBe(0);
   });
 });
